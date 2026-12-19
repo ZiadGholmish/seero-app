@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.seero.core.catalog.presentation.components.InitialAvatar
 import eg.seero.core.catalog.presentation.components.Tint
+import eg.seero.core.designsystem.components.SeeroBadge
 import eg.seero.core.designsystem.components.SeeroBottomSheet
 import eg.seero.core.designsystem.components.SeeroCard
 import eg.seero.core.designsystem.components.SeeroErrorView
@@ -73,6 +74,7 @@ import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
 import eg.seero.core.localization.generated.resources.action_share
+import eg.seero.core.localization.generated.resources.guide_applied_notice
 import eg.seero.core.localization.generated.resources.guide_assignments_entry_sub
 import eg.seero.core.localization.generated.resources.guide_assignments_title
 import eg.seero.core.localization.generated.resources.guide_code_body
@@ -86,6 +88,8 @@ import eg.seero.core.localization.generated.resources.guide_days_saved_notice
 import eg.seero.core.localization.generated.resources.guide_days_title
 import eg.seero.core.localization.generated.resources.guide_details_bio
 import eg.seero.core.localization.generated.resources.guide_details_title
+import eg.seero.core.localization.generated.resources.guide_earnings_entry_sub
+import eg.seero.core.localization.generated.resources.guide_earnings_title
 import eg.seero.core.localization.generated.resources.guide_edit
 import eg.seero.core.localization.generated.resources.guide_field_city
 import eg.seero.core.localization.generated.resources.guide_field_languages
@@ -96,6 +100,8 @@ import eg.seero.core.localization.generated.resources.guide_intro_point_days
 import eg.seero.core.localization.generated.resources.guide_intro_point_fee
 import eg.seero.core.localization.generated.resources.guide_intro_start
 import eg.seero.core.localization.generated.resources.guide_intro_title
+import eg.seero.core.localization.generated.resources.guide_payout_entry_sub
+import eg.seero.core.localization.generated.resources.guide_payout_title
 import eg.seero.core.localization.generated.resources.guide_photo_add
 import eg.seero.core.localization.generated.resources.guide_photo_change
 import eg.seero.core.localization.generated.resources.guide_photo_remove
@@ -107,12 +113,24 @@ import eg.seero.core.localization.generated.resources.guide_rotate_confirm
 import eg.seero.core.localization.generated.resources.guide_rotate_keep
 import eg.seero.core.localization.generated.resources.guide_rotate_title
 import eg.seero.core.localization.generated.resources.guide_rotated_notice
+import eg.seero.core.localization.generated.resources.guide_seero_applied_badge
+import eg.seero.core.localization.generated.resources.guide_seero_applied_body
+import eg.seero.core.localization.generated.resources.guide_seero_apply
+import eg.seero.core.localization.generated.resources.guide_seero_apply_again
+import eg.seero.core.localization.generated.resources.guide_seero_approved_badge
+import eg.seero.core.localization.generated.resources.guide_seero_approved_body
+import eg.seero.core.localization.generated.resources.guide_seero_none_body
+import eg.seero.core.localization.generated.resources.guide_seero_rejected_badge
+import eg.seero.core.localization.generated.resources.guide_seero_rejected_body
+import eg.seero.core.localization.generated.resources.guide_seero_title
+import eg.seero.core.localization.generated.resources.guide_seero_view
 import eg.seero.core.localization.generated.resources.guide_title
 import eg.seero.core.localization.generated.resources.profile_saved
 import eg.seero.core.localization.isOffline
 import eg.seero.core.localization.isRetryable
 import eg.seero.core.localization.localizedMessage
 import eg.seero.feature.guide.model.GuideProfileDto
+import eg.seero.feature.guide.model.SeeroGuideStatus
 import eg.seero.feature.guide.presentation.components.GUIDE_SUSPENDED_TAG
 import eg.seero.feature.guide.presentation.components.GuideSuspendedView
 import eg.seero.feature.guide.presentation.components.GuideTopBar
@@ -133,6 +151,9 @@ internal fun GuideScreen(
     onEdit: () -> Unit,
     onDays: () -> Unit,
     onAssignments: () -> Unit,
+    onApply: () -> Unit,
+    onEarnings: () -> Unit,
+    onPayout: () -> Unit,
     viewModel: GuideViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -168,6 +189,9 @@ internal fun GuideScreen(
                 onNewCode = { rotateOpen = true },
                 onMessageShown = viewModel::messageShown,
                 onAssignments = onAssignments,
+                onApply = onApply,
+                onEarnings = onEarnings,
+                onPayout = onPayout,
             ),
     )
     if (rotateOpen) {
@@ -227,6 +251,10 @@ internal class GuideActions(
     val onMessageShown: () -> Unit = {},
     /** Guide mode's Assignments (MG-M2). */
     val onAssignments: () -> Unit = {},
+    /** MGP-M1: the Seero guide application, the earnings, the payout details. */
+    val onApply: () -> Unit = {},
+    val onEarnings: () -> Unit = {},
+    val onPayout: () -> Unit = {},
 )
 
 /** Stateless, for the screenshot tests. A white (`surface`) page, as Profile's settings pages. */
@@ -252,7 +280,21 @@ internal fun GuideContent(
             GuideTopBar(stringResource(Res.string.guide_title), actions.onBack)
             val loadError = state.loadError
             when {
-                state.suspended -> GuideSuspendedView(actions.onRetry, Modifier.weight(1f))
+                state.suspended -> {
+                    GuideSuspendedView(actions.onRetry, Modifier.weight(1f))
+                    // The earnings stay open to a suspended guide (openapi `getMyGuideEarnings`: it is their money).
+                    Box(Modifier.padding(start = SeeroSpacing.gutter, end = SeeroSpacing.gutter, bottom = SeeroSpacing.lg)) {
+                        Group {
+                            NavRow(
+                                SeeroIcons.Payments,
+                                stringResource(Res.string.guide_earnings_title),
+                                stringResource(Res.string.guide_earnings_entry_sub),
+                                EARNINGS_ROW_TAG,
+                                actions.onEarnings,
+                            )
+                        }
+                    }
+                }
                 state.loading -> ProfileSkeleton(Modifier.weight(1f))
                 loadError?.isOffline == true -> SeeroNoConnectionView(onRetry = actions.onRetry, modifier = Modifier.weight(1f))
                 loadError != null ->
@@ -292,6 +334,7 @@ private fun messageText(message: GuideMessage): String =
         GuideMessage.Created -> stringResource(Res.string.guide_created_notice)
         GuideMessage.Saved -> stringResource(Res.string.profile_saved)
         GuideMessage.DaysSaved -> stringResource(Res.string.guide_days_saved_notice)
+        GuideMessage.Applied -> stringResource(Res.string.guide_applied_notice)
         GuideMessage.Rotated -> stringResource(Res.string.guide_rotated_notice)
         GuideMessage.Copied -> stringResource(Res.string.guide_code_copied)
         GuideMessage.PhotoUnreadable -> stringResource(Res.string.guide_photo_unreadable)
@@ -382,6 +425,9 @@ private fun Profile(
         Header(state, profile, actions)
         // Guide mode (MG-M2): first under the name, the reason a guide opens this page on a trip day.
         AssignmentsRow(actions.onAssignments)
+        // MGP-M1: being a Seero guide, then the money Seero pays (earnings) and where it goes (payout details).
+        SeeroGuideCard(profile.seeroStatus, actions.onApply)
+        MoneyRows(actions)
         InviteCard(profile.inviteCode, state.rotating, actions)
         // The days before the details: they change week to week, the details hardly ever.
         DaysRow(profile, actions.onDays)
@@ -694,6 +740,126 @@ private fun AssignmentsRow(onAssignments: () -> Unit) {
     }
 }
 
+/**
+ * The Seero guide application's state (MGP-B1), from the profile's `seeroStatus`: an invitation to apply, waiting,
+ * approved (the badge), or not approved. The whole card opens the application page, which says the rest.
+ */
+@Composable
+private fun SeeroGuideCard(
+    status: String?,
+    onApply: () -> Unit,
+) {
+    val badge: SeeroBadge.Props? =
+        when (status) {
+            null -> null
+            SeeroGuideStatus.APPROVED -> SeeroBadge.Props(stringResource(Res.string.guide_seero_approved_badge), SeeroBadge.Tone.Success)
+            SeeroGuideStatus.REJECTED -> SeeroBadge.Props(stringResource(Res.string.guide_seero_rejected_badge), SeeroBadge.Tone.Tertiary)
+            else -> SeeroBadge.Props(stringResource(Res.string.guide_seero_applied_badge), SeeroBadge.Tone.Secondary)
+        }
+    val (body, action) =
+        when (status) {
+            null -> Res.string.guide_seero_none_body to Res.string.guide_seero_apply
+            SeeroGuideStatus.APPROVED -> Res.string.guide_seero_approved_body to Res.string.guide_seero_view
+            SeeroGuideStatus.REJECTED -> Res.string.guide_seero_rejected_body to Res.string.guide_seero_apply_again
+            else -> Res.string.guide_seero_applied_body to Res.string.guide_seero_view
+        }
+    SeeroCard(Modifier.fillMaxWidth().testTag(SEERO_CARD_TAG), onClick = onApply) {
+        Column(Modifier.padding(SeeroSpacing.lg), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.sm)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.md), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    SeeroIcons.Verified.outlined(),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(SeeroSize.iconLarge),
+                )
+                Text(
+                    text = stringResource(Res.string.guide_seero_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                badge?.let { SeeroBadge(props = it) }
+            }
+            Text(
+                text = stringResource(body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = SeeroTheme.colors.onSurfaceSecondary,
+            )
+            Text(
+                text = stringResource(action),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+/** Earnings and payout details, one group of two rows (any guide may be paid through Seero, applied or not). */
+@Composable
+private fun MoneyRows(actions: GuideActions) {
+    Group {
+        NavRow(
+            SeeroIcons.Payments,
+            stringResource(Res.string.guide_earnings_title),
+            stringResource(Res.string.guide_earnings_entry_sub),
+            EARNINGS_ROW_TAG,
+            actions.onEarnings,
+        )
+        Rule()
+        NavRow(
+            SeeroIcons.CreditCard,
+            stringResource(Res.string.guide_payout_title),
+            stringResource(Res.string.guide_payout_entry_sub),
+            PAYOUT_ROW_TAG,
+            actions.onPayout,
+        )
+    }
+}
+
+/** A row that opens a page: icon, title, a line under it, and the chevron to the reading end. */
+@Composable
+private fun NavRow(
+    icon: SeeroIcons,
+    title: String,
+    sub: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = SeeroSize.touchTarget)
+                .clickable(onClick = onClick)
+                .semantics(mergeDescendants = true) { contentDescription = "$title, $sub" }
+                .testTag(tag)
+                .padding(horizontal = SeeroSpacing.lg, vertical = SeeroSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon.outlined(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(SeeroSize.iconLarge),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(sub, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(
+            SeeroIcons.ChevronForward.outlined(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(SeeroSize.iconLarge),
+        )
+    }
+}
+
 /** The page while the profile loads: the title is known, the rest shimmers in the profile's shape. */
 @Composable
 private fun ProfileSkeleton(modifier: Modifier = Modifier) {
@@ -739,4 +905,7 @@ internal const val ROTATE_CONFIRM_TAG = "guide_rotate_confirm"
 internal const val PHOTO_PICK_TAG = "guide_photo_pick"
 internal const val PHOTO_REMOVE_TAG = "guide_photo_remove"
 internal const val DAYS_ROW_TAG = "guide_days"
+internal const val SEERO_CARD_TAG = "guide_seero_card"
+internal const val EARNINGS_ROW_TAG = "guide_earnings_row"
+internal const val PAYOUT_ROW_TAG = "guide_payout_row"
 internal const val SUSPENDED_TAG = GUIDE_SUSPENDED_TAG

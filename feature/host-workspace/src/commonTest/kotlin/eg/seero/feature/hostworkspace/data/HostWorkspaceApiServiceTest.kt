@@ -14,6 +14,7 @@ import eg.seero.feature.hostworkspace.model.HostDepartureDto
 import eg.seero.feature.hostworkspace.model.HostPayoutDto
 import eg.seero.feature.hostworkspace.model.HostPayoutPageDto
 import eg.seero.feature.hostworkspace.model.HostStatementDto
+import eg.seero.feature.hostworkspace.model.HostStatementEntryType
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -265,6 +266,26 @@ class HostWorkspaceApiServiceTest {
         }
 
     @Test
+    fun `guide fees read - their own lines and the month's figure - MGP-B2`() =
+        runTest {
+            val (repository, _, _) = service(MemoryStore(signedIn())) { HttpStatusCode.OK to STATEMENT_GUIDE_FEES }
+            val statement = assertIs<AppResult.Success<HostStatementDto>>(repository.statement(null)).data
+
+            assertEquals(60000L, statement.totals.guideFees?.amountPiastres)
+            assertEquals(listOf(HostStatementEntryType.GUIDE_FEE, HostStatementEntryType.PAYOUT), statement.guideFees.map { it.entryType })
+            val fee = statement.guideFees.first()
+            assertEquals("4a6c8e0b-2d4f-4b6d-8f0a-1c3e5a7b9d2f", fee.assignmentId)
+            assertEquals(60000L, fee.guideFee.amountPiastres)
+            assertEquals(-60000L, fee.hostAmount.amountPiastres)
+            assertEquals(
+                -60000L,
+                statement.guideFees
+                    .last()
+                    .payout.amountPiastres,
+            )
+        }
+
+    @Test
     fun `fixed terms carry a fee and no percent`() =
         runTest {
             val (repository, _, _) = service(MemoryStore(signedIn())) { HttpStatusCode.OK to STATEMENT_FIXED }
@@ -360,6 +381,22 @@ class HostWorkspaceApiServiceTest {
                 """"commission":{"type":"FIXED_PER_BOOKING","percent":null,""" +
                 """"fee":{"amount":50,"amountPiastres":5000,"currency":"EGP"},"source":"HOST","cashBookings":"WAIVED"}},""" +
                 """"error":null}"""
+        const val FEE_600 = """{"amount":600,"amountPiastres":60000,"currency":"EGP"}"""
+        const val MINUS_600 = """{"amount":-600,"amountPiastres":-60000,"currency":"EGP"}"""
+
+        // openapi `HostStatementGuideFee` (MGP-B2): a fee charged on the date's last day, then netted out of a payout.
+        const val GUIDE_FEE_LINES =
+            """[{"occurredAt":"2026-11-21T23:00:00+02:00","entryType":"GUIDE_FEE",""" +
+                """"assignmentId":"4a6c8e0b-2d4f-4b6d-8f0a-1c3e5a7b9d2f","departureId":"3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",""" +
+                """"departureDate":"2026-11-21","tripTitle":"Dawn boat on Lake Burullus","guideFee":$FEE_600,"payout":$ZERO,""" +
+                """"hostAmount":$MINUS_600},""" +
+                """{"occurredAt":"2026-11-25T11:00:00+02:00","entryType":"PAYOUT",""" +
+                """"assignmentId":"4a6c8e0b-2d4f-4b6d-8f0a-1c3e5a7b9d2f","departureId":"3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",""" +
+                """"guideFee":$ZERO,"payout":$MINUS_600,"hostAmount":$FEE_600}]"""
+        const val STATEMENT_GUIDE_FEES =
+            STATEMENT_HEAD + """"lines":[],"guideFees":$GUIDE_FEE_LINES,"totals":{"gross":$ZERO,"commission":$ZERO,""" +
+                """"refunds":$ZERO,"payouts":$ZERO,"net":$MINUS_600,"hostShare":$ZERO,"guideFees":$FEE_600},""" +
+                """"closing":$MINUS_600},"error":null}"""
         const val STATEMENT_BEFORE_M6_B11 =
             STATEMENT_HEAD + """"lines":[],"totals":{"gross":$ZERO,"commission":$ZERO,"refunds":$ZERO,"payouts":$ZERO,""" +
                 """"net":$ZERO},"closing":$ZERO},"error":null}"""

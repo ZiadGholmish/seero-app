@@ -4,10 +4,13 @@ import eg.seero.core.common.auth.SessionStore
 import eg.seero.core.common.auth.StoredSession
 import eg.seero.core.network.auth.AuthSession
 import eg.seero.core.testing.runKoinGraphTest
+import eg.seero.feature.guide.presentation.GuideApplyViewModel
 import eg.seero.feature.guide.presentation.GuideAssignmentsViewModel
 import eg.seero.feature.guide.presentation.GuideDaysViewModel
 import eg.seero.feature.guide.presentation.GuideDepartureViewModel
+import eg.seero.feature.guide.presentation.GuideEarningsViewModel
 import eg.seero.feature.guide.presentation.GuideFormViewModel
+import eg.seero.feature.guide.presentation.GuidePayoutViewModel
 import eg.seero.feature.guide.presentation.GuideScanViewModel
 import eg.seero.feature.guide.presentation.GuideViewModel
 import io.ktor.client.HttpClient
@@ -40,6 +43,10 @@ class GuideKoinGraphTest {
             koin.get<GuideAssignmentsViewModel> { parametersOf("7b0e2c1a-4d5f-4a8b-9c3d-1e2f3a4b5c6d") }
             koin.get<GuideDepartureViewModel> { parametersOf("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e") }
             koin.get<GuideScanViewModel> { parametersOf("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e") }
+            // Seero guides (MGP-M1).
+            koin.get<GuideApplyViewModel>()
+            koin.get<GuidePayoutViewModel>()
+            koin.get<GuideEarningsViewModel>()
         }
 }
 

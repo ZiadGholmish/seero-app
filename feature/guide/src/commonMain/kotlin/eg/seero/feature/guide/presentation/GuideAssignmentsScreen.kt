@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eg.seero.core.common.locale.AppLanguage
 import eg.seero.core.designsystem.components.Overline
 import eg.seero.core.designsystem.components.SeeroBadge
 import eg.seero.core.designsystem.components.SeeroBottomSheet
@@ -53,6 +54,7 @@ import eg.seero.core.designsystem.theme.SeeroBorder
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.currentAppLanguage
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
 import eg.seero.core.localization.generated.resources.guide_accept
@@ -73,9 +75,15 @@ import eg.seero.core.localization.generated.resources.guide_decline_body
 import eg.seero.core.localization.generated.resources.guide_decline_title
 import eg.seero.core.localization.generated.resources.guide_declined_notice
 import eg.seero.core.localization.generated.resources.guide_departure_closed
+import eg.seero.core.localization.generated.resources.guide_fee_host
+import eg.seero.core.localization.generated.resources.guide_fee_through
 import eg.seero.core.localization.generated.resources.guide_keep
 import eg.seero.core.localization.generated.resources.guide_not_available
 import eg.seero.core.localization.generated.resources.guide_open_trip
+import eg.seero.core.localization.generated.resources.guide_payout_needed_add
+import eg.seero.core.localization.generated.resources.guide_payout_needed_body
+import eg.seero.core.localization.generated.resources.guide_payout_needed_later
+import eg.seero.core.localization.generated.resources.guide_payout_needed_title
 import eg.seero.core.localization.generated.resources.guide_request_closed
 import eg.seero.core.localization.generated.resources.guide_request_expired
 import eg.seero.core.localization.generated.resources.guide_status_called_off
@@ -100,6 +108,7 @@ import eg.seero.feature.guide.presentation.components.GuideSuspendedView
 import eg.seero.feature.guide.presentation.components.GuideTopBar
 import eg.seero.feature.guide.presentation.components.cairoDate
 import eg.seero.feature.guide.presentation.components.cairoTime
+import eg.seero.feature.guide.presentation.components.guideMoney
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -116,6 +125,7 @@ internal fun GuideAssignmentsScreen(
     onBack: () -> Unit,
     onOpenDeparture: (departureId: String) -> Unit,
     onSignedOut: () -> Unit,
+    onPayoutDetails: () -> Unit,
     viewModel: GuideAssignmentsViewModel = koinViewModel(key = "guide_assignments_$focusId") { parametersOf(focusId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -144,6 +154,49 @@ internal fun GuideAssignmentsScreen(
             ConfirmSheetBody(confirm)
         }
     }
+    if (state.payoutNeeded != null) {
+        SeeroBottomSheet(
+            props =
+                payoutNeededSheetProps(
+                    onAdd = {
+                        viewModel.dismissPayoutNeeded()
+                        onPayoutDetails()
+                    },
+                    onDismiss = viewModel::dismissPayoutNeeded,
+                ),
+        ) { PayoutNeededSheetBody() }
+    }
+}
+
+/**
+ * Accepting a request whose fee Seero pays needs payout details first (`GUIDE_PAYOUT_DETAILS_MISSING`): the way to the
+ * payout page. Shared with the screenshot test (content only).
+ */
+@Composable
+internal fun payoutNeededSheetProps(
+    onAdd: () -> Unit,
+    onDismiss: () -> Unit,
+) = SeeroBottomSheet.Props(
+    title = stringResource(Res.string.guide_payout_needed_title),
+    onDismiss = onDismiss,
+    actions =
+        listOf(
+            SeeroBottomSheet.Action(
+                text = stringResource(Res.string.guide_payout_needed_add),
+                onClick = onAdd,
+                testTag = PAYOUT_NEEDED_ADD_TAG,
+            ),
+        ),
+    cancel = SeeroBottomSheet.Action(text = stringResource(Res.string.guide_payout_needed_later), onClick = onDismiss),
+)
+
+@Composable
+internal fun PayoutNeededSheetBody() {
+    Text(
+        text = stringResource(Res.string.guide_payout_needed_body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 internal class AssignmentsActions(
@@ -267,6 +320,7 @@ private fun AssignmentList(
             Res.string.guide_assignments_past to state.past,
         ).filter { it.second.isNotEmpty() }
     val listState = rememberLazyListState()
+    val arabic = currentAppLanguage == AppLanguage.ARABIC
     // A tapped push names a request: scroll it into view once the list has it, then forget it (a reload stays put).
     val focusIndex =
         state.focusId?.let { id ->
@@ -303,6 +357,7 @@ private fun AssignmentList(
                     busy = state.acting != null,
                     acting = state.acting == row.assignment.id,
                     focused = row.assignment.id == state.focusId,
+                    arabic = arabic,
                     actions = actions,
                 )
             }
@@ -316,6 +371,7 @@ private fun AssignmentCard(
     busy: Boolean,
     acting: Boolean,
     focused: Boolean,
+    arabic: Boolean,
     actions: AssignmentsActions,
 ) {
     val assignment = row.assignment
@@ -358,6 +414,19 @@ private fun AssignmentCard(
                     phone = assignment.host.phone,
                     label = stringResource(Res.string.guide_call_host, assignment.host.name),
                     onCall = actions.onCall,
+                )
+            }
+            // MGP-B1: what the date pays, and who pays it (Seero needs payout details before accepting such a request).
+            assignment.fee?.let { fee ->
+                Text(
+                    text =
+                        stringResource(
+                            if (assignment.paidThroughSeero) Res.string.guide_fee_through else Res.string.guide_fee_host,
+                            guideMoney(fee, arabic),
+                        ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag(feeTag(assignment.id)),
                 )
             }
             when (row.group) {
@@ -522,6 +591,9 @@ private const val ROW_TYPE = "assignment"
 
 internal const val CONFIRM_TAG = "guide_assignment_confirm"
 internal const val EMPTY_TAG = "guide_assignments_empty"
+internal const val PAYOUT_NEEDED_ADD_TAG = "guide_payout_needed_add"
+
+internal fun feeTag(id: String) = "guide_fee_$id"
 
 internal fun assignmentTag(id: String) = "guide_assignment_$id"
 

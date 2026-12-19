@@ -5,10 +5,15 @@ import eg.seero.core.network.callApi
 import eg.seero.core.network.inMemory
 import eg.seero.feature.guide.model.AccountPhoneDto
 import eg.seero.feature.guide.model.CreateGuideProfileRequest
+import eg.seero.feature.guide.model.GuideApplicationDto
+import eg.seero.feature.guide.model.GuideApplicationRequest
 import eg.seero.feature.guide.model.GuideAssignmentDto
 import eg.seero.feature.guide.model.GuideBoardRequest
 import eg.seero.feature.guide.model.GuideBoardingDto
 import eg.seero.feature.guide.model.GuideDepartureDto
+import eg.seero.feature.guide.model.GuideEarningsDto
+import eg.seero.feature.guide.model.GuidePayoutDto
+import eg.seero.feature.guide.model.GuidePayoutRequest
 import eg.seero.feature.guide.model.GuideProfileDto
 import eg.seero.feature.guide.model.GuideUnavailableDaysRequest
 import eg.seero.feature.guide.model.UpdateGuideProfileRequest
@@ -83,6 +88,28 @@ internal class GuideApiService(
     /** `rotateMyGuideInviteCode`. */
     suspend fun rotateInviteCode(): AppResult<GuideProfileDto> = callApi { client.post("$PATH/invite-code") }
 
+    // ---------- Seero guides (MGP-B1, MGP-B2): signed in, with a guide profile ----------
+
+    /** `getMyGuideApplication`: NOT_FOUND while the guide never applied. */
+    suspend fun application(): AppResult<GuideApplicationDto> = callApi { client.get(APPLICATION) }
+
+    /** `submitMyGuideApplication`: applies, changes an undecided one, or applies again after a rejection. */
+    suspend fun submitApplication(request: GuideApplicationRequest): AppResult<GuideApplicationDto> =
+        callApi { client.put(APPLICATION) { setBody(request) } }
+
+    /** `getMyGuidePayoutDetails`, masked: NOT_FOUND while the guide has given none. */
+    suspend fun payoutDetails(): AppResult<GuidePayoutDto> = callApi { client.get(PAYOUT) }
+
+    /**
+     * `setMyGuidePayoutDetails`: any guide, applied or not (`setMyGuidePayout` refuses a guide who never applied, so the
+     * app uses only this one). The body holds the full details; Ktor's logging (debug builds, INFO) prints no bodies.
+     */
+    suspend fun setPayoutDetails(request: GuidePayoutRequest): AppResult<GuidePayoutDto> =
+        callApi { client.put(PAYOUT) { setBody(request) } }
+
+    /** `getMyGuideEarnings`: open to a suspended guide too (it is their money). */
+    suspend fun earnings(): AppResult<GuideEarningsDto> = callApi { client.get(EARNINGS) }
+
     // ---------- guide mode (MG-M2): needs a token with the GUIDE role ----------
 
     /** `listGuideAssignments`: every assignment, any host's, ordered by when the trip starts. */
@@ -124,6 +151,9 @@ internal class GuideApiService(
     ): AppResult<Unit> = callApi { client.delete("$DEPARTURES/${departureId.encodeURLPathPart()}/board/${ref.encodeURLPathPart()}") }
 
     companion object {
+        const val APPLICATION = "me/guide/application"
+        const val PAYOUT = "me/guide/payout"
+        const val EARNINGS = "me/guide/earnings"
         const val ASSIGNMENTS = "guide/assignments"
         const val DEPARTURES = "guide/departures"
         const val IDEMPOTENCY_KEY = "Idempotency-Key"

@@ -155,6 +155,31 @@ class GuideAssignmentsViewModelTest {
         }
 
     @Test
+    fun `accept refused for want of payout details - offers the payout page - the request stays as it was`() =
+        runViewModelTest {
+            val repository =
+                FakeGuideWorkRepository(
+                    assignments = { AppResult.Success(listOf(sampleAssignment())) },
+                    accept = { AppResult.Failure(apiError(ApiErrorCodes.CONFLICT, ApiErrorReasons.GUIDE_PAYOUT_DETAILS_MISSING)) },
+                )
+            val vm = viewModel(repository)
+
+            vm.accept("a1")
+            runCurrent()
+
+            val state = vm.uiState.value
+            assertEquals("a1", state.payoutNeeded)
+            assertNull(state.message, "the sheet says it, not a snackbar")
+            assertNull(state.acting)
+            assertEquals(listOf("a1"), state.pending.map { it.assignment.id })
+            // Nothing changed on the server: no second read.
+            assertEquals(listOf("assignments", "accept a1"), repository.calls)
+
+            vm.dismissPayoutNeeded()
+            assertNull(vm.uiState.value.payoutNeeded)
+        }
+
+    @Test
     fun `each refusal has its own words`() =
         runViewModelTest {
             val cases =

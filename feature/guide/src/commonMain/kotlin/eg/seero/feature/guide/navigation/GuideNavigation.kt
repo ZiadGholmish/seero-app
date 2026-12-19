@@ -6,10 +6,13 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import eg.seero.core.designsystem.theme.SeeroDestination
+import eg.seero.feature.guide.presentation.GuideApplyScreen
 import eg.seero.feature.guide.presentation.GuideAssignmentsScreen
 import eg.seero.feature.guide.presentation.GuideDaysScreen
 import eg.seero.feature.guide.presentation.GuideDepartureScreen
+import eg.seero.feature.guide.presentation.GuideEarningsScreen
 import eg.seero.feature.guide.presentation.GuideFormScreen
+import eg.seero.feature.guide.presentation.GuidePayoutScreen
 import eg.seero.feature.guide.presentation.GuideScanScreen
 import eg.seero.feature.guide.presentation.GuideScreen
 import kotlinx.serialization.Serializable
@@ -25,6 +28,18 @@ data object GuideFormRoute
 /** The days the guide can't work. */
 @Serializable
 data object GuideDaysRoute
+
+/** Apply to be a Seero guide (MGP-M1), and the application's state. */
+@Serializable
+data object GuideApplyRoute
+
+/** Where Seero pays the guide (MGP-M1), masked. */
+@Serializable
+data object GuidePayoutRoute
+
+/** What Seero charged, paid and owes the guide (MGP-M1). */
+@Serializable
+data object GuideEarningsRoute
 
 /**
  * Guide mode's Assignments (MG-M2): requests to answer, accepted dates, past ones. [focusId] names the assignment a
@@ -48,28 +63,79 @@ data class GuideScanRoute(
 )
 
 /**
- * The guide page. [onEdit] opens [guideFormScreen], [onDays] [guideDaysScreen], [onAssignments] [guideAssignmentsScreen];
- * [onBack] goes back to Profile.
+ * The guide page. [onEdit] opens [guideFormScreen], [onDays] [guideDaysScreen], [onAssignments] [guideAssignmentsScreen],
+ * [onApply] [guideApplyScreen], [onEarnings] [guideEarningsScreen], [onPayout] [guidePayoutScreen]; [onBack] goes back to
+ * Profile.
  */
 fun NavGraphBuilder.guideScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDays: () -> Unit,
     onAssignments: () -> Unit,
+    onApply: () -> Unit,
+    onEarnings: () -> Unit,
+    onPayout: () -> Unit,
 ) {
     composable<GuideRoute> {
-        SeeroDestination(this) { GuideScreen(onBack = onBack, onEdit = onEdit, onDays = onDays, onAssignments = onAssignments) }
+        SeeroDestination(this) {
+            GuideScreen(
+                onBack = onBack,
+                onEdit = onEdit,
+                onDays = onDays,
+                onAssignments = onAssignments,
+                onApply = onApply,
+                onEarnings = onEarnings,
+                onPayout = onPayout,
+            )
+        }
+    }
+}
+
+/**
+ * Apply to be a Seero guide. [onDone] after a send (the guide page, under it, then says so); [onPayout] opens
+ * [guidePayoutScreen] (an approved guide's only change); [onSignedOut] leaves when the sign-in ends.
+ */
+fun NavGraphBuilder.guideApplyScreen(
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    onPayout: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
+    composable<GuideApplyRoute> {
+        SeeroDestination(this) { GuideApplyScreen(onBack = onBack, onDone = onDone, onPayout = onPayout, onSignedOut = onSignedOut) }
+    }
+}
+
+/** Where Seero pays the guide; saving stays on the page (it is also reached from a request that needs it). */
+fun NavGraphBuilder.guidePayoutScreen(
+    onBack: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
+    composable<GuidePayoutRoute> {
+        SeeroDestination(this) { GuidePayoutScreen(onBack = onBack, onSignedOut = onSignedOut) }
+    }
+}
+
+/** The guide's earnings and payouts. */
+fun NavGraphBuilder.guideEarningsScreen(
+    onBack: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
+    composable<GuideEarningsRoute> {
+        SeeroDestination(this) { GuideEarningsScreen(onBack = onBack, onSignedOut = onSignedOut) }
     }
 }
 
 /**
  * Assignments. [onOpenDeparture] opens an accepted date ([navigateToGuideDeparture]); [onSignedOut]: the sign-in ended
- * (nothing of guide mode stays on screen), usually a pop.
+ * (nothing of guide mode stays on screen), usually a pop. [onPayoutDetails] opens [guidePayoutScreen] when accepting a
+ * request Seero pays needs them first.
  */
 fun NavGraphBuilder.guideAssignmentsScreen(
     onBack: () -> Unit,
     onOpenDeparture: (departureId: String) -> Unit,
     onSignedOut: () -> Unit,
+    onPayoutDetails: () -> Unit,
 ) {
     composable<GuideAssignmentsRoute> { entry ->
         val route = entry.toRoute<GuideAssignmentsRoute>()
@@ -79,6 +145,7 @@ fun NavGraphBuilder.guideAssignmentsScreen(
                 onBack = onBack,
                 onOpenDeparture = onOpenDeparture,
                 onSignedOut = onSignedOut,
+                onPayoutDetails = onPayoutDetails,
             )
         }
     }
@@ -140,6 +207,12 @@ fun NavController.navigateToGuideForm() = navigate(GuideFormRoute) { launchSingl
 
 fun NavController.navigateToGuideDays() = navigate(GuideDaysRoute) { launchSingleTop = true }
 
+fun NavController.navigateToGuideApply() = navigate(GuideApplyRoute) { launchSingleTop = true }
+
+fun NavController.navigateToGuidePayout() = navigate(GuidePayoutRoute) { launchSingleTop = true }
+
+fun NavController.navigateToGuideEarnings() = navigate(GuideEarningsRoute) { launchSingleTop = true }
+
 fun NavController.navigateToGuideAssignments(focusId: String? = null) = navigate(GuideAssignmentsRoute(focusId)) { launchSingleTop = true }
 
 fun NavController.navigateToGuideDeparture(departureId: String) = navigate(GuideDepartureRoute(departureId)) { launchSingleTop = true }
@@ -151,13 +224,24 @@ fun NavController.navigateToGuideScan(departureId: String) = navigate(GuideScanR
  * A stack without the guide page (opened from a push) just goes back to what is under guide mode.
  */
 fun NavController.leaveGuideMode() {
-    while (currentBackStackEntry?.destination?.let { d ->
-            d.hasRoute(GuideAssignmentsRoute::class) || d.hasRoute(GuideDepartureRoute::class) || d.hasRoute(GuideScanRoute::class)
-        } == true
-    ) {
+    while (currentBackStackEntry?.destination?.let { d -> LEFT_ON_SIGN_OUT.any { d.hasRoute(it) } } == true) {
         if (!popBackStack()) return
     }
 }
+
+/**
+ * The pages that hold one sign-in's guide data. MGP-M1 added the application (payout details typed), the payout page and
+ * the earnings.
+ */
+private val LEFT_ON_SIGN_OUT =
+    listOf(
+        GuideAssignmentsRoute::class,
+        GuideDepartureRoute::class,
+        GuideScanRoute::class,
+        GuideApplyRoute::class,
+        GuidePayoutRoute::class,
+        GuideEarningsRoute::class,
+    )
 
 /** Back to the guide page from the form or the calendar (a save done). */
 fun NavController.popToGuide() = popBackStack(GuideRoute, inclusive = false)

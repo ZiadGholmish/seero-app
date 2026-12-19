@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.datetime.LocalDate
 
 /** What a page under the guide page saved, for the guide page to say once it is back on screen. */
-internal enum class GuideNotice { Created, Saved, DaysSaved }
+internal enum class GuideNotice { Created, Saved, DaysSaved, Applied }
 
 /**
  * The signed-in account's guide profile (MG-B1 routes), kept for the three guide pages: the guide page reads it, the

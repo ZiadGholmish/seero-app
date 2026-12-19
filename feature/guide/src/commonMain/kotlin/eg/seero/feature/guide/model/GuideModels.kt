@@ -21,6 +21,8 @@ internal data class GuideProfileDto(
     val inviteCode: String,
     val unavailableDays: List<LocalDate> = emptyList(),
     val createdAt: String,
+    /** Since MGP-B1: the Seero guide application's state ([SeeroGuideStatus]); null when the guide never applied. */
+    val seeroStatus: String? = null,
 )
 
 /** openapi `CreateGuideProfileRequest`: [bio] left out (null) when the guide wrote none. */

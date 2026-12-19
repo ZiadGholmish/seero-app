@@ -23,6 +23,9 @@ internal sealed interface GuideMessage {
 
     data object DaysSaved : GuideMessage
 
+    /** MGP-M1: the Seero guide application was sent. */
+    data object Applied : GuideMessage
+
     data object Rotated : GuideMessage
 
     data object Copied : GuideMessage
@@ -167,6 +170,7 @@ internal class GuideViewModel(
             GuideNotice.Created -> GuideMessage.Created
             GuideNotice.Saved -> GuideMessage.Saved
             GuideNotice.DaysSaved -> GuideMessage.DaysSaved
+            GuideNotice.Applied -> GuideMessage.Applied
         }
 
     /** A photo's own failures get their own words (openapi `setMyGuidePhoto`); the rest the shared ones. */

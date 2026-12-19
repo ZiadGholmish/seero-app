@@ -34,6 +34,7 @@ import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
 import eg.seero.core.localization.generated.resources.guide_suspended_body
 import eg.seero.core.localization.generated.resources.guide_suspended_title
+import eg.seero.core.network.MoneyDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -47,6 +48,12 @@ internal val CAIRO: TimeZone = TimeZone.of("Africa/Cairo")
 internal fun cairoTime(instant: Instant): String = SeeroFormat.time(instant.toLocalDateTime(CAIRO).time)
 
 internal fun cairoDate(instant: Instant): LocalDate = instant.toLocalDateTime(CAIRO).date
+
+/** Formatted only, to the piastre: the server computed it (rule 6). [arabic] read once per screen, not per row. */
+internal fun guideMoney(
+    value: MoneyDto,
+    arabic: Boolean,
+): String = SeeroFormat.money(value.amount, value.amountPiastres, value.currencyCode, arabic)
 
 /**
  * A page with nothing else to show: a tinted disc with [icon], [title] and [message], and "Try again" when [onRetry] is

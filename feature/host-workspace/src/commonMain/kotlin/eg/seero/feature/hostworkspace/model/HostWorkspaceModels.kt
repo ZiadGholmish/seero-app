@@ -346,6 +346,11 @@ internal data class HostEarningsFiguresDto(
     val payouts: HostMoneyDto,
     val net: HostMoneyDto,
     val hostShare: HostMoneyDto? = null,
+    /**
+     * Since MGP-B2: guide fees paid through Seero charged to the host on the date's last day, out of what Seero owes
+     * them (`net` is after them, [hostShare] before). Null from an older server.
+     */
+    val guideFees: HostMoneyDto? = null,
 )
 
 /** openapi `HostBalanceNow`: what Seero owes the host now, whatever the month (negative: the host owes Seero). */
@@ -384,6 +389,8 @@ internal data class HostStatementDto(
     val to: String,
     val opening: HostMoneyDto,
     val lines: List<HostStatementLineDto> = emptyList(),
+    /** Since MGP-B2: the month's guide fee lines, apart from [lines] (which always name a booking); with them they make `totals`. */
+    val guideFees: List<HostStatementGuideFeeDto> = emptyList(),
     val totals: HostEarningsFiguresDto,
     val closing: HostMoneyDto,
     /** Since M6-B11. */
@@ -409,6 +416,24 @@ internal data class HostStatementLineDto(
     val hostAmount: HostMoneyDto,
 )
 
+/**
+ * openapi `HostStatementGuideFee` (MGP-B2): one "Guide fee" line. GUIDE_FEE: a fee charged on the date's last day
+ * ([guideFee]); PAYOUT / PAYOUT_VOIDED: a payout netting it out of the transfer ([payout] negative), or that taken back.
+ * `hostAmount` is the server's (− guideFee − payout).
+ */
+@Serializable
+internal data class HostStatementGuideFeeDto(
+    val occurredAt: String,
+    val entryType: String,
+    val assignmentId: String,
+    val departureId: String,
+    val departureDate: String? = null,
+    val tripTitle: String? = null,
+    val guideFee: HostMoneyDto,
+    val payout: HostMoneyDto,
+    val hostAmount: HostMoneyDto,
+)
+
 /** openapi `HostStatementEntryType`, as the host's statement has them (a value this build does not know is generic). */
 internal object HostStatementEntryType {
     const val COLLECT = "COLLECT"
@@ -419,6 +444,9 @@ internal object HostStatementEntryType {
     const val AFTER_TRIP_REFUND_ADJUSTED = "AFTER_TRIP_REFUND_ADJUSTED"
     const val PAYOUT = "PAYOUT"
     const val PAYOUT_VOIDED = "PAYOUT_VOIDED"
+
+    /** Since MGP-B2, on a guide fee line only. */
+    const val GUIDE_FEE = "GUIDE_FEE"
 }
 
 /** openapi `HostPayout`: one payout Seero recorded sent. */

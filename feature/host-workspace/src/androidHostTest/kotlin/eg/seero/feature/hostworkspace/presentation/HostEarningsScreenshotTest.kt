@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
@@ -32,6 +33,7 @@ import eg.seero.feature.hostworkspace.data.fixedTerms
 import eg.seero.feature.hostworkspace.data.sampleDeparture
 import eg.seero.feature.hostworkspace.data.sampleDepartures
 import eg.seero.feature.hostworkspace.data.sampleFigures
+import eg.seero.feature.hostworkspace.data.sampleGuideFees
 import eg.seero.feature.hostworkspace.data.sampleMe
 import eg.seero.feature.hostworkspace.data.samplePayouts
 import eg.seero.feature.hostworkspace.data.sampleStatement
@@ -213,6 +215,72 @@ class HostEarningsScreenshotTest {
 
     @Test fun manifestMoneyNegativeEn() =
         shoot("host_manifest_money_negative", AppLanguage.ENGLISH) { HostDepartureContent(cashOnly, HostDepartureActions()) }
+
+    // ---------- guide fees (MGP-M1): in the month's figures, their own lines, and the date's money ----------
+
+    // The sample month plus a Seero guide's 600 EGP fee, charged and then netted out of a payout (the server's totals).
+    private val withGuideFees =
+        percent.copy(
+            statement =
+                sampleStatement(
+                    guideFees = sampleGuideFees(),
+                    totals = sampleFigures(commission = 472_50, refunds = 0, net = 327_50, hostShare = 1_327_50, guideFees = 600_00),
+                ),
+        )
+
+    // Only guide fee lines this month: not the "nothing this month" line.
+    private val onlyGuideFees =
+        percent.copy(
+            statement =
+                sampleStatement(
+                    lines = emptyList(),
+                    guideFees = sampleGuideFees(),
+                    totals = sampleFigures(gross = 0, commission = 0, refunds = 0, payouts = 0, net = 0, hostShare = 0, guideFees = 600_00),
+                ),
+        )
+
+    @Test fun guideFeesAr() = shoot("host_earnings_guide_fees", AppLanguage.ARABIC) { Earnings(withGuideFees, emptyList()) }
+
+    @Test fun guideFeesEn() = shoot("host_earnings_guide_fees", AppLanguage.ENGLISH) { Earnings(withGuideFees, emptyList()) }
+
+    private val withGuideFeeMoney =
+        HostDepartureUiState(
+            load =
+                ManifestLoad.Loaded(
+                    sampleDeparture().copy(
+                        money =
+                            sampleFigures(
+                                gross = 3_600_00,
+                                commission = 742_50,
+                                refunds = 0,
+                                payouts = 0,
+                                net = 2_257_50,
+                                hostShare = 2_857_50,
+                                guideFees = 600_00,
+                            ),
+                    ),
+                ),
+        )
+
+    @Test fun manifestGuideFeesAr() =
+        shoot("host_manifest_money_guide_fees", AppLanguage.ARABIC) { HostDepartureContent(withGuideFeeMoney, HostDepartureActions()) }
+
+    @Test fun manifestGuideFeesEn() =
+        shoot("host_manifest_money_guide_fees", AppLanguage.ENGLISH) { HostDepartureContent(withGuideFeeMoney, HostDepartureActions()) }
+
+    @Test
+    fun aMonthWithOnlyGuideFeesListsThemAndIsNotEmpty() {
+        show(AppLanguage.ENGLISH) { Earnings(onlyGuideFees, emptyList()) }
+        compose.onAllNodesWithTag(GUIDE_FEE_LINE_TAG).assertCountEquals(2)
+        compose.onAllNodes(hasText("Nothing on your statement for this month."), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNode(hasText("Guide fee") and hasContentDescription("minus 600 EGP")).assertExists()
+    }
+
+    @Test
+    fun aDateWithoutGuideFeesShowsNoGuideFeeRow() {
+        show(AppLanguage.ENGLISH) { HostDepartureContent(withMoney, HostDepartureActions()) }
+        compose.onAllNodesWithTag(MONEY_GUIDE_FEES_TAG, useUnmergedTree = true).assertCountEquals(0)
+    }
 
     // ---------- semantics (what TalkBack reads; checked here, not with TalkBack on the device) ----------
 

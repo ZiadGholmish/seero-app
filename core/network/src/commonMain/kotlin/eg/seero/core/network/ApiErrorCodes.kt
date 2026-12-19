@@ -243,4 +243,16 @@ object ApiErrorReasons {
 
     /** CONFLICT (since MGV-B1, `reportGuideAssignment`): this host's earlier report on it is still open with staff. */
     const val GUIDE_REPORT_OPEN = "GUIDE_REPORT_OPEN"
+
+    /**
+     * CONFLICT (since MGP-B2, `acceptGuideAssignment`): Seero pays this request's fee and the guide has given no payout
+     * details yet (`setMyGuidePayoutDetails`). The request stays PENDING: give them, then accept again.
+     */
+    const val GUIDE_PAYOUT_DETAILS_MISSING = "GUIDE_PAYOUT_DETAILS_MISSING"
+
+    /**
+     * CONFLICT (since MGP-B1, `submitMyGuideApplication`): the application is approved already; only the payout details
+     * change now.
+     */
+    const val GUIDE_APPLICATION_APPROVED = "GUIDE_APPLICATION_APPROVED"
 }

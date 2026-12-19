@@ -26,6 +26,7 @@ import eg.seero.feature.hostworkspace.model.HostPayoutDto
 import eg.seero.feature.hostworkspace.model.HostPayoutPageDto
 import eg.seero.feature.hostworkspace.model.HostStatementDto
 import eg.seero.feature.hostworkspace.model.HostStatementEntryType
+import eg.seero.feature.hostworkspace.model.HostStatementGuideFeeDto
 import eg.seero.feature.hostworkspace.model.HostStatementLineDto
 import eg.seero.feature.hostworkspace.model.HostTravellerDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -358,6 +359,7 @@ internal fun sampleFigures(
     payouts: Long = 1_000_00,
     net: Long = 80_00,
     hostShare: Long? = 1_080_00,
+    guideFees: Long? = null,
 ) = HostEarningsFiguresDto(
     gross = egp(gross),
     commission = egp(commission),
@@ -365,7 +367,35 @@ internal fun sampleFigures(
     payouts = egp(payouts),
     net = egp(net),
     hostShare = hostShare?.let(::egp),
+    guideFees = guideFees?.let(::egp),
 )
+
+/** MGP-B2: a Seero guide's fee charged on the date's last day, then taken out of the payout that covered the date. */
+internal fun sampleGuideFees() =
+    listOf(
+        HostStatementGuideFeeDto(
+            occurredAt = "2026-11-21T23:00:00+02:00",
+            entryType = HostStatementEntryType.GUIDE_FEE,
+            assignmentId = "4a6c8e0b-2d4f-4b6d-8f0a-1c3e5a7b9d2f",
+            departureId = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",
+            departureDate = "2026-11-21",
+            tripTitle = "الفجر على بحيرة البرلس",
+            guideFee = egp(600_00),
+            payout = egp(0),
+            hostAmount = egp(-600_00),
+        ),
+        HostStatementGuideFeeDto(
+            occurredAt = "2026-11-25T11:00:00+02:00",
+            entryType = HostStatementEntryType.PAYOUT,
+            assignmentId = "4a6c8e0b-2d4f-4b6d-8f0a-1c3e5a7b9d2f",
+            departureId = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",
+            departureDate = "2026-11-21",
+            tripTitle = "الفجر على بحيرة البرلس",
+            guideFee = egp(0),
+            payout = egp(-600_00),
+            hostAmount = egp(600_00),
+        ),
+    )
 
 internal fun percentTerms() =
     HostCommissionTermsDto(
@@ -451,12 +481,14 @@ internal fun sampleStatement(
         sampleFigures(commission = 472_50, refunds = 0, net = 327_50, hostShare = 1_327_50),
     opening: Long = 1_400_00,
     closing: Long = 1_727_50,
+    guideFees: List<HostStatementGuideFeeDto> = emptyList(),
 ) = HostStatementDto(
     period = period,
     from = "$period-01",
     to = "$period-30",
     opening = egp(opening),
     lines = lines,
+    guideFees = guideFees,
     totals = totals,
     closing = egp(closing),
     balance = HostBalanceNowDto(amount = egp(balance), figures = sampleFigures(net = balance), asOf = "2026-11-18T14:05:00+02:00"),

@@ -89,6 +89,11 @@ internal data class GuideAssignmentsUiState(
     /** The assignment whose answer is out: its buttons wait. */
     val acting: String? = null,
     val confirm: AssignmentConfirm? = null,
+    /**
+     * The request whose accept was refused for want of payout details (`GUIDE_PAYOUT_DETAILS_MISSING`, MGP-B2): a sheet
+     * offers the payout page. The request stays PENDING, so the guide accepts again once back.
+     */
+    val payoutNeeded: String? = null,
     val message: AssignmentMessage? = null,
     /** The assignment a tapped push named (MG-M2: "Push opens the assignment"): scrolled to and outlined. */
     val focusId: String? = null,
@@ -190,6 +195,9 @@ internal class GuideAssignmentsViewModel(
 
     fun dismissConfirm() = _uiState.update { it.copy(confirm = null) }
 
+    /** The payout sheet closed, either way (its action opens the payout page). */
+    fun dismissPayoutNeeded() = _uiState.update { it.copy(payoutNeeded = null) }
+
     fun confirm() {
         val confirm = _uiState.value.confirm ?: return
         _uiState.update { it.copy(confirm = null) }
@@ -230,6 +238,11 @@ internal class GuideAssignmentsViewModel(
                     val error = result.error
                     if (error.guideRefusal() == GuideRefusal.Suspended) {
                         _uiState.update { it.copy(acting = null, suspended = true) }
+                        return@launch
+                    }
+                    if (error is AppError.Api && error.reason == ApiErrorReasons.GUIDE_PAYOUT_DETAILS_MISSING) {
+                        // Nothing changed on the request: no reload, only the way to the payout page.
+                        _uiState.update { it.copy(acting = null, payoutNeeded = id) }
                         return@launch
                     }
                     _uiState.update { it.copy(acting = null, message = error.toMessage()) }

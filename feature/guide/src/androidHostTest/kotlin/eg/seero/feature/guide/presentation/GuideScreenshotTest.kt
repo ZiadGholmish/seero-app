@@ -257,8 +257,8 @@ class GuideScreenshotTest {
                 )
             }
         }
-        compose.onNodeWithTag(COPY_TAG).performClick()
-        compose.onNodeWithTag(NEW_CODE_TAG).performClick()
+        compose.onNodeWithTag(COPY_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(NEW_CODE_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(DAYS_ROW_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(GUIDE_EDIT_TAG).performScrollTo().performClick()
 

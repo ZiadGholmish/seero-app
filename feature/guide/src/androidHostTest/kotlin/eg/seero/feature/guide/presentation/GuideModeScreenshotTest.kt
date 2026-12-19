@@ -28,6 +28,7 @@ import eg.seero.core.testing.captureScreenshot
 import eg.seero.feature.guide.data.GuideRefusal
 import eg.seero.feature.guide.data.SIDI_GABER
 import eg.seero.feature.guide.data.SMOUHA
+import eg.seero.feature.guide.data.egp
 import eg.seero.feature.guide.data.sampleAssignment
 import eg.seero.feature.guide.data.sampleBoardedBooking
 import eg.seero.feature.guide.data.sampleDeparture
@@ -319,7 +320,9 @@ class GuideModeScreenshotTest {
                         startsAt = "2026-12-18T06:00:00+02:00",
                         endsAt = "2026-12-18T21:00:00+02:00",
                     ),
-                    sampleAssignment(id = "ask", title = title, departureId = "d-ask"),
+                    // MGP-M1: a Seero request (Seero pays the day rate) and an own host's fee settled with them.
+                    sampleAssignment(id = "ask", title = title, departureId = "d-ask")
+                        .copy(kind = "SEERO", fee = egp(1200), paidThroughSeero = true),
                     sampleAssignment(
                         id = "on",
                         status = "ACCEPTED",
@@ -330,7 +333,7 @@ class GuideModeScreenshotTest {
                         startsAt = "2026-12-27T05:00:00+02:00",
                         endsAt = "2026-12-27T22:00:00+02:00",
                         withdrawUntil = "2026-12-26T05:00:00+02:00",
-                    ),
+                    ).copy(kind = "OWN", fee = egp(450, 45050)),
                 ).map { if (arabic) it.copy(host = GuideAssignmentHostDto("أشرف البحر", it.host.phone)) else it },
         )
     }

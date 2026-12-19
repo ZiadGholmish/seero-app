@@ -51,18 +51,24 @@ import eg.seero.feature.booking.navigation.navigateToPaidBooking
 import eg.seero.feature.booking.navigation.openHeldSeats
 import eg.seero.feature.booking.navigation.openHoldScreen
 import eg.seero.feature.booking.navigation.returnToDateSelection
+import eg.seero.feature.guide.navigation.guideApplyScreen
 import eg.seero.feature.guide.navigation.guideAssignmentsScreen
 import eg.seero.feature.guide.navigation.guideDaysScreen
 import eg.seero.feature.guide.navigation.guideDepartureScreen
+import eg.seero.feature.guide.navigation.guideEarningsScreen
 import eg.seero.feature.guide.navigation.guideFormScreen
+import eg.seero.feature.guide.navigation.guidePayoutScreen
 import eg.seero.feature.guide.navigation.guideScanScreen
 import eg.seero.feature.guide.navigation.guideScreen
 import eg.seero.feature.guide.navigation.leaveGuideMode
 import eg.seero.feature.guide.navigation.navigateToGuide
+import eg.seero.feature.guide.navigation.navigateToGuideApply
 import eg.seero.feature.guide.navigation.navigateToGuideAssignments
 import eg.seero.feature.guide.navigation.navigateToGuideDays
 import eg.seero.feature.guide.navigation.navigateToGuideDeparture
+import eg.seero.feature.guide.navigation.navigateToGuideEarnings
 import eg.seero.feature.guide.navigation.navigateToGuideForm
+import eg.seero.feature.guide.navigation.navigateToGuidePayout
 import eg.seero.feature.guide.navigation.navigateToGuideScan
 import eg.seero.feature.guide.navigation.popToGuide
 import eg.seero.feature.home.navigation.HomeAction
@@ -348,6 +354,9 @@ internal fun AppNavHost(
                     onEdit = navController::navigateToGuideForm,
                     onDays = navController::navigateToGuideDays,
                     onAssignments = { navController.navigateToGuideAssignments() },
+                    onApply = navController::navigateToGuideApply,
+                    onEarnings = navController::navigateToGuideEarnings,
+                    onPayout = navController::navigateToGuidePayout,
                 )
                 // Guide mode (MG-M2): Assignments over the guide page (or over Home, from a tapped `guide_assignment`
                 // push), an accepted date over it, and its scanner on top. A sign-out leaves all three.
@@ -355,6 +364,8 @@ internal fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onOpenDeparture = navController::navigateToGuideDeparture,
                     onSignedOut = navController::leaveGuideMode,
+                    // MGP-M1: accepting a request Seero pays needs payout details first; back here to accept again.
+                    onPayoutDetails = navController::navigateToGuidePayout,
                 )
                 guideDepartureScreen(
                     onBack = { navController.popBackStack() },
@@ -367,6 +378,15 @@ internal fun AppNavHost(
                 )
                 guideFormScreen(onBack = { navController.popBackStack() }, onDone = { navController.popToGuide() })
                 guideDaysScreen(onBack = { navController.popBackStack() }, onDone = { navController.popToGuide() })
+                // Seero guides (MGP-M1): the application, the payout details and the earnings, over the guide page.
+                guideApplyScreen(
+                    onBack = { navController.popBackStack() },
+                    onDone = { navController.popToGuide() },
+                    onPayout = navController::navigateToGuidePayout,
+                    onSignedOut = navController::leaveGuideMode,
+                )
+                guidePayoutScreen(onBack = { navController.popBackStack() }, onSignedOut = navController::leaveGuideMode)
+                guideEarningsScreen(onBack = { navController.popBackStack() }, onSignedOut = navController::leaveGuideMode)
 
                 // Host mode (M5-M1): its sign-in or its shell (Departures · Profile), and a date's manifest on top. Its
                 // session and client are its own (core:network's HostSession): the traveller stays signed in throughout.

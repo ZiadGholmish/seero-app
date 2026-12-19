@@ -68,6 +68,8 @@ import eg.seero.core.localization.generated.resources.host_event_after_trip_refu
 import eg.seero.core.localization.generated.resources.host_event_cancellation
 import eg.seero.core.localization.generated.resources.host_event_cancellation_adjusted
 import eg.seero.core.localization.generated.resources.host_event_collect
+import eg.seero.core.localization.generated.resources.host_event_guide_fee
+import eg.seero.core.localization.generated.resources.host_event_guide_fee_in_payout
 import eg.seero.core.localization.generated.resources.host_event_host_collected
 import eg.seero.core.localization.generated.resources.host_event_other
 import eg.seero.core.localization.generated.resources.host_event_payout
@@ -76,6 +78,7 @@ import eg.seero.core.localization.generated.resources.host_line_moved_at
 import eg.seero.core.localization.generated.resources.host_line_sent_on
 import eg.seero.core.localization.generated.resources.host_line_taken_back_on
 import eg.seero.core.localization.generated.resources.host_line_trip_on
+import eg.seero.core.localization.generated.resources.host_money_guide_fees
 import eg.seero.core.localization.generated.resources.host_month_next
 import eg.seero.core.localization.generated.resources.host_month_previous
 import eg.seero.core.localization.generated.resources.host_payout_for_dates
@@ -97,6 +100,8 @@ import eg.seero.core.localization.generated.resources.host_statement_closing
 import eg.seero.core.localization.generated.resources.host_statement_commission
 import eg.seero.core.localization.generated.resources.host_statement_empty
 import eg.seero.core.localization.generated.resources.host_statement_gross
+import eg.seero.core.localization.generated.resources.host_statement_guide_fees_hint
+import eg.seero.core.localization.generated.resources.host_statement_guide_fees_title
 import eg.seero.core.localization.generated.resources.host_statement_hint
 import eg.seero.core.localization.generated.resources.host_statement_lines_title
 import eg.seero.core.localization.generated.resources.host_statement_month_failed
@@ -116,6 +121,7 @@ import eg.seero.feature.hostworkspace.model.HostMoneyDto
 import eg.seero.feature.hostworkspace.model.HostPayoutDto
 import eg.seero.feature.hostworkspace.model.HostStatementDto
 import eg.seero.feature.hostworkspace.model.HostStatementEntryType
+import eg.seero.feature.hostworkspace.model.HostStatementGuideFeeDto
 import eg.seero.feature.hostworkspace.model.HostStatementLineDto
 import eg.seero.feature.hostworkspace.presentation.components.cairoMoment
 import kotlinx.datetime.LocalDate
@@ -410,7 +416,8 @@ private fun LazyListScope.monthSection(
                     modifier = Modifier.padding(top = SeeroSpacing.sm).semantics { heading() },
                 )
             }
-            if (statement.lines.isEmpty()) {
+            // MGP-B2: a month with only guide fees is not empty; its lines are in their own group below.
+            if (statement.lines.isEmpty() && statement.guideFees.isEmpty()) {
                 item(key = KEY_LINES_EMPTY, contentType = KEY_QUIET) { QuietLine(stringResource(Res.string.host_statement_empty)) }
             }
             // Lines carry no id, and two can share a moment, type and booking: the index keeps every key unique.
@@ -419,6 +426,7 @@ private fun LazyListScope.monthSection(
                 key = { index, line -> "${statement.period}:$index:${line.entryType}:${line.bookingId}" },
                 contentType = { _, _ -> KEY_LINE },
             ) { _, line -> LineCard(line, arabic) }
+            guideFeeSection(statement, arabic)
         }
         state.loading -> item(key = KEY_MONTH_LOADING, contentType = KEY_PROGRESS) { Progress() }
         error != null ->
@@ -461,6 +469,8 @@ private fun FiguresCard(
         Figure(Res.string.host_statement_gross, totals.gross, arabic)
         Figure(Res.string.host_statement_commission, totals.commission, arabic)
         Figure(Res.string.host_statement_refunds, totals.refunds, arabic)
+        // MGP-B2: out of what Seero owes, before payouts (a server older than MGP-B2 sends none).
+        totals.guideFees?.takeUnless { it.zero }?.let { Figure(Res.string.host_money_guide_fees, it, arabic) }
         Figure(Res.string.host_statement_payouts, totals.payouts, arabic)
         Figure(Res.string.host_statement_net, totals.net, arabic)
         Figure(Res.string.host_statement_closing, statement.closing, arabic, emphasis = true)
@@ -582,6 +592,107 @@ private fun LineCard(
             if (!line.gross.zero) Figure(Res.string.host_statement_gross, line.gross, arabic, small = true)
             if (!line.commission.zero) Figure(Res.string.host_statement_commission, line.commission, arabic, small = true)
             if (!line.refund.zero) Figure(Res.string.host_statement_refunds, line.refund, arabic, small = true)
+            if (!line.payout.zero) Figure(Res.string.host_statement_payouts, line.payout, arabic, small = true)
+        }
+    }
+}
+
+/**
+ * The month's guide fee lines (MGP-B2, `HostStatement.guideFees`), apart from the bookings' lines as the console has
+ * them (MGP-W1): a fee charged on the date's last day, and the payout that took it out of the transfer.
+ */
+private fun LazyListScope.guideFeeSection(
+    statement: HostStatementDto,
+    arabic: Boolean,
+) {
+    if (statement.guideFees.isEmpty()) return
+    item(key = KEY_GUIDE_FEES_HEADER, contentType = KEY_GUIDE_FEES_HEADER) {
+        Column(Modifier.padding(top = SeeroSpacing.sm), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
+            Text(
+                stringResource(Res.string.host_statement_guide_fees_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(Res.string.host_statement_guide_fees_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = SeeroTheme.colors.onSurfaceSecondary,
+            )
+        }
+    }
+    // No id on a line, and a fee and its payout share the assignment: the index keeps every key unique.
+    itemsIndexed(
+        statement.guideFees,
+        key = { index, line -> "${statement.period}:guide:$index:${line.entryType}:${line.assignmentId}" },
+        contentType = { _, _ -> KEY_GUIDE_FEE },
+    ) { _, line -> GuideFeeCard(line, arabic) }
+}
+
+/**
+ * One guide fee line: what it was (a fee, or taken from a payout) and its effect on what the host is owed; the day it
+ * counts on (the trip's date for a fee, the day it moved for a payout) and the trip; then its parts that are not zero.
+ */
+@Composable
+private fun GuideFeeCard(
+    line: HostStatementGuideFeeDto,
+    arabic: Boolean,
+) {
+    val payout = line.entryType == HostStatementEntryType.PAYOUT || line.entryType == HostStatementEntryType.PAYOUT_VOIDED
+    val moved = parseInstant(line.occurredAt)
+    val tripDate = line.departureDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val countsOn =
+        when {
+            !payout && tripDate != null -> stringResource(Res.string.host_line_trip_on, SeeroFormat.date(tripDate))
+            moved == null -> null
+            line.entryType == HostStatementEntryType.PAYOUT_VOIDED ->
+                stringResource(Res.string.host_line_taken_back_on, cairoMoment(moved))
+            else -> stringResource(Res.string.host_line_sent_on, cairoMoment(moved))
+        }
+    val event =
+        when (line.entryType) {
+            HostStatementEntryType.GUIDE_FEE -> Res.string.host_event_guide_fee
+            HostStatementEntryType.PAYOUT -> Res.string.host_event_guide_fee_in_payout
+            HostStatementEntryType.PAYOUT_VOIDED -> Res.string.host_event_payout_voided
+            else -> Res.string.host_event_other
+        }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(SeeroTheme.shapes.large)
+                .background(SeeroTheme.colors.surfaceLow)
+                .padding(SeeroSpacing.lg)
+                .testTag(GUIDE_FEE_LINE_TAG)
+                // One TalkBack stop per line: what it was, its effect, when, and its parts.
+                .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.md), verticalAlignment = Alignment.Top) {
+            Text(
+                stringResource(event),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                money(line.hostAmount, arabic),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.spokenMoney(line.hostAmount, arabic),
+            )
+        }
+        val where = listOfNotNull(countsOn, line.tripTitle)
+        if (where.isNotEmpty()) {
+            Text(
+                if (where.size == 2) stringResource(Res.string.host_day_time, where[0], where[1]) else where[0],
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(Modifier.padding(top = SeeroSpacing.xs), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
+            if (!line.guideFee.zero) Figure(Res.string.host_money_guide_fees, line.guideFee, arabic, small = true)
             if (!line.payout.zero) Figure(Res.string.host_statement_payouts, line.payout, arabic, small = true)
         }
     }
@@ -792,7 +903,7 @@ private const val POP_ISOLATE = '\u2069'
 /** The sign as the server sent it: a comparison, not arithmetic. */
 internal val HostMoneyDto.negative: Boolean get() = (amountPiastres ?: amount) < 0
 
-private val HostMoneyDto.zero: Boolean get() = (amountPiastres ?: amount) == 0L
+internal val HostMoneyDto.zero: Boolean get() = (amountPiastres ?: amount) == 0L
 
 internal fun payoutTag(id: String) = "host_payout_$id"
 
@@ -801,6 +912,7 @@ internal const val SUSPENDED_BANNER_TAG = "host_suspended_banner"
 internal const val BALANCE_TAG = "host_balance"
 internal const val COMMISSION_TAG = "host_commission"
 internal const val FIGURES_TAG = "host_statement_figures"
+internal const val GUIDE_FEE_LINE_TAG = "host_statement_guide_fee"
 internal const val MONTH_LABEL_TAG = "host_month_label"
 internal const val MONTH_PREVIOUS_TAG = "host_month_previous"
 internal const val MONTH_NEXT_TAG = "host_month_next"
@@ -816,6 +928,8 @@ private const val KEY_FIGURES = "figures"
 private const val KEY_LINES_HEADER = "lines_header"
 private const val KEY_LINES_EMPTY = "lines_empty"
 private const val KEY_LINE = "line"
+private const val KEY_GUIDE_FEES_HEADER = "guide_fees_header"
+private const val KEY_GUIDE_FEE = "guide_fee"
 private const val KEY_MONTH_LOADING = "month_loading"
 private const val KEY_MONTH_FAILED = "month_failed"
 private const val KEY_PAYOUTS_HEADER = "payouts_header"

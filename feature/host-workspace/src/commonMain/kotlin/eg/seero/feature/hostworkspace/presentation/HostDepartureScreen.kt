@@ -89,6 +89,8 @@ import eg.seero.core.localization.generated.resources.host_mark_paid_done
 import eg.seero.core.localization.generated.resources.host_mode_subtitle
 import eg.seero.core.localization.generated.resources.host_money_commission
 import eg.seero.core.localization.generated.resources.host_money_gross
+import eg.seero.core.localization.generated.resources.host_money_guide_fees
+import eg.seero.core.localization.generated.resources.host_money_guide_fees_note
 import eg.seero.core.localization.generated.resources.host_money_negative
 import eg.seero.core.localization.generated.resources.host_money_note
 import eg.seero.core.localization.generated.resources.host_money_refunds
@@ -481,6 +483,13 @@ private fun MoneyRow(
             }
                 ?: Spacer(Modifier.weight(1f))
         }
+        // MGP-B2: guide fees paid through Seero come off what Seero owes for the date (after the host's part above).
+        val guideFees = money.guideFees?.takeUnless { it.zero }
+        if (guideFees != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.md), modifier = Modifier.testTag(MONEY_GUIDE_FEES_TAG)) {
+                MoneyFigure(stringResource(Res.string.host_money_guide_fees), guideFees, arabic, Modifier.weight(1f))
+            }
+        }
         // M6-B11: a date with cash bookings alone leaves the host's part below zero; say what that means (as the web).
         if (money.hostShare?.negative == true) {
             Text(
@@ -488,6 +497,13 @@ private fun MoneyRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag(MONEY_NEGATIVE_TAG),
+            )
+        }
+        if (guideFees != null) {
+            Text(
+                stringResource(Res.string.host_money_guide_fees_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = SeeroTheme.colors.onSurfaceSecondary,
             )
         }
         Text(
@@ -786,6 +802,7 @@ internal const val GUIDES_ENTRY_TAG = "host_guides_entry"
 internal const val BOARDED_COUNT_TAG = "host_boarded_count"
 internal const val MONEY_ROW_TAG = "host_money_row"
 internal const val MONEY_NEGATIVE_TAG = "host_money_negative"
+internal const val MONEY_GUIDE_FEES_TAG = "host_money_guide_fees"
 private const val KEY_HEADER = "header"
 private const val KEY_NOTICE = "notice"
 private const val KEY_STATS = "stats"

@@ -2,6 +2,7 @@ package eg.seero.feature.guide.model
 
 import eg.seero.core.boarding.BoardedTraveller
 import eg.seero.core.boarding.BoardingAnswer
+import eg.seero.core.network.MoneyDto
 import kotlinx.serialization.Serializable
 
 /**
@@ -23,6 +24,12 @@ internal data class GuideAssignmentDto(
     val endedAt: String? = null,
     /** An accepted guide may withdraw until then; later, ask the host. */
     val withdrawUntil: String,
+    /** Since MGP-B1: [GuideAssignmentKind] OWN (the host's own guide) or SEERO; null from an older server. */
+    val kind: String? = null,
+    /** Since MGP-B1: what the guide is paid for the date (SEERO: fixed once accepted); null when the host entered none. */
+    val fee: MoneyDto? = null,
+    /** Since MGP-B1: Seero pays the fee (accepting then needs payout details); false: settled with the host. */
+    val paidThroughSeero: Boolean = false,
 ) {
     companion object {
         const val PENDING = "PENDING"
