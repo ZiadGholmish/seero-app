@@ -56,6 +56,7 @@ import eg.seero.core.catalog.presentation.rememberThrottled
 import eg.seero.core.designsystem.components.SeeroCountBadge
 import eg.seero.core.designsystem.components.SeeroEmptyView
 import eg.seero.core.designsystem.components.SeeroErrorView
+import eg.seero.core.designsystem.components.SeeroLogoMark
 import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroPillButton
@@ -338,7 +339,8 @@ internal fun TripListScreen(
 }
 
 /**
- * HANDOFF Home app bar: the teal logo tile with the `sailing` icon, the "Seero" wordmark in primary,
+ * HANDOFF Home app bar: the logo tile (LOGO-M2, user 2026-12-21: the Seero mark on the brand teal, as the app icon,
+ * instead of the handoff's `sailing` icon; decorative), the "Seero" wordmark in primary,
  * and the Map pill at the end; then, outermost, the Alerts bell (M3-M6a, user 2026-10-23: top right in
  * English, top left in Arabic; the row mirrors, nothing is reversed). The wordmark is the screen's
  * heading for screen readers.
@@ -359,15 +361,11 @@ private fun HomeAppBar(
                 Modifier
                     .size(SeeroSize.logoTile)
                     .clip(SeeroTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(SeeroTheme.colors.logoGround),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                SeeroIcons.Sailing.filled(),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(SeeroSize.iconMedium),
-            )
+            // Decorative: the wordmark beside it is the heading screen readers announce.
+            SeeroLogoMark(contentDescription = null, size = SeeroSize.logoTileMark)
         }
         Text(
             text = stringResource(Res.string.home_wordmark),

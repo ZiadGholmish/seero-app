@@ -456,8 +456,18 @@ object SeeroSize {
     val scanFrameCorner = 32.dp
     val scanFrameStroke = 4.dp
 
-    /** The logo tile in Home's app bar (HANDOFF Home: 34px, `small` radius, the `sailing` icon on primary). */
+    /**
+     * The logo tile in Home's app bar (HANDOFF Home: 34px, `small` radius). Since LOGO-M2 it holds the Seero mark on
+     * `logoGround` instead of the handoff's `sailing` icon on primary.
+     */
     val logoTile = 34.dp
+
+    /**
+     * The mark's 100-unit box inside [logoTile] (LOGO-M2): two thirds of the tile, the share the app icon gives it
+     * (Android's launcher foreground draws it at 48 of the 72 visible units; iOS's AppIcon at ~690 of 1024px), so the
+     * tile reads as the app icon in small.
+     */
+    val logoTileMark = logoTile * 2 / 3
 
     /** A hero slide's coral forward circle (HANDOFF Home: 34px; drawn, not a separate touch target, M4-M7). */
     val heroForward = 34.dp
