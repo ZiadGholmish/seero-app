@@ -140,15 +140,18 @@ class AuthSession(
 
     /**
      * A fresh read or update of the account (`getMe`, `updateMe`); ignored when signed out meanwhile. A null [locale]
-     * keeps the one kept.
+     * keeps the one kept. [forSignIn] (from [signInGeneration], taken before the request): ignored too when that sign-in
+     * has ended meanwhile, so one account's answer is never written onto the next account's session (GAP-M4 R1-1).
      */
     suspend fun updateAccount(
         accountName: String?,
         profileComplete: Boolean,
         providers: List<String>,
         locale: String? = null,
+        forSignIn: Long? = null,
     ) = mutex.withLock {
         ensureLoaded()
+        if (forSignIn != null && forSignIn != generation) return@withLock
         current?.let {
             save(
                 it.copy(
@@ -161,8 +164,11 @@ class AuthSession(
         }
     }
 
-    /** The sign-in a request is about to be made for; hand it back to [updateAccountLocale] with the answer. */
-    internal suspend fun signInGeneration(): Long =
+    /**
+     * The sign-in a request is about to be made for; hand it back to [updateAccountLocale] or [updateAccount] with the
+     * answer. Every sign-in and every way out counts up, so a changed value means the answer is another sign-in's.
+     */
+    suspend fun signInGeneration(): Long =
         mutex.withLock {
             ensureLoaded()
             generation

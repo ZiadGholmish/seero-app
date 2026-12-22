@@ -11,12 +11,15 @@ import eg.seero.core.network.apiHttpClient
 import eg.seero.core.network.auth.AuthSession
 import eg.seero.core.network.auth.SessionState
 import eg.seero.core.testing.TEST_BASE_URL
-import eg.seero.core.testing.jsonMockEngine
 import eg.seero.feature.auth.model.AuthProvider
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.OutgoingContent
+import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,6 +73,8 @@ class AuthApiServiceTest {
 
     private fun setUp(
         scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        /** Runs before the answer is sent, as something happening on the device while the request is out. */
+        meanwhile: suspend AuthSession.(HttpRequestData) -> Unit = {},
         answer: (HttpRequestData) -> String,
     ): Pair<DefaultAuthRepository, Pair<AuthSession, MemoryStore>> {
         val store = MemoryStore()
@@ -77,9 +82,10 @@ class AuthApiServiceTest {
         val client =
             apiHttpClient(
                 engine =
-                    jsonMockEngine { request ->
+                    MockEngine { request ->
                         requests += request
-                        answer(request)
+                        session.meanwhile(request)
+                        respond(answer(request), headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
                     },
                 config = ApiConfig(baseUrl = TEST_BASE_URL, isDebug = false),
                 languageTagProvider = { "ar" },
@@ -204,6 +210,71 @@ class AuthApiServiceTest {
             assertNull(repository.profilePrompt.value, "nothing to ask a complete account")
         }
 
+    /**
+     * GAP-M4 R1-1: the account signs out and another one signs in while the read is out. The first account's "complete"
+     * is not written onto the second's session (whose checkout would then pay without asking), and nothing is asked.
+     */
+    @Test
+    fun `a missing-profile read that outlives its sign-in changes nothing for the next account`() =
+        runTest {
+            val asks = SupervisorJob()
+            val (repository, sessionAndStore) =
+                setUp(
+                    scope = CoroutineScope(asks + Dispatchers.Default),
+                    meanwhile = { request ->
+                        if (request.method == HttpMethod.Get) {
+                            clear()
+                            signedIn(OTHER_TOKENS, accountName = null, profileComplete = false, providers = listOf("apple"))
+                        }
+                    },
+                ) { request ->
+                    if (request.url.encodedPath.endsWith("/auth/google")) SIGN_IN else ACCOUNT
+                }
+            val (session, _) = sessionAndStore
+            repository.signIn(AuthProvider.Google, "google.jwt", RAW_NONCE, appleName = null)
+            repository.closeProfilePrompt()
+
+            repository.askForMissingProfile(ContactHint.of(name = "Sara Ali", phone = "01012345678"))
+            withContext(Dispatchers.Default) { withTimeout(PROMPT_TIMEOUT_MS) { asks.children.forEach { it.join() } } }
+
+            assertEquals(HttpMethod.Get, requests.last().method)
+            assertEquals(
+                SessionState.SignedIn(accountName = null, profileComplete = false, providers = setOf("apple")),
+                session.state.value,
+            )
+            assertNull(repository.profilePrompt.value, "the read was about the account before")
+        }
+
+    /**
+     * GAP-M4 R1-1, the ask side: the read answers the first account as incomplete after the second has signed in. Asked,
+     * the second account's sheet would show the first account's phone; nothing is asked.
+     */
+    @Test
+    fun `a missing-profile read that outlives its sign-in asks the next account nothing`() =
+        runTest {
+            val asks = SupervisorJob()
+            val (repository, _) =
+                setUp(
+                    scope = CoroutineScope(asks + Dispatchers.Default),
+                    meanwhile = { request ->
+                        if (request.method == HttpMethod.Get) {
+                            clear()
+                            signedIn(OTHER_TOKENS, accountName = null, profileComplete = false, providers = listOf("apple"))
+                        }
+                    },
+                ) { request ->
+                    if (request.url.encodedPath.endsWith("/auth/google")) SIGN_IN else ACCOUNT_WITHOUT_NAME
+                }
+            repository.signIn(AuthProvider.Google, "google.jwt", RAW_NONCE, appleName = null)
+            repository.closeProfilePrompt()
+
+            repository.askForMissingProfile(ContactHint.of(name = "Sara Ali", phone = "01012345678"))
+            withContext(Dispatchers.Default) { withTimeout(PROMPT_TIMEOUT_MS) { asks.children.forEach { it.join() } } }
+
+            assertEquals(HttpMethod.Get, requests.last().method)
+            assertNull(repository.profilePrompt.value, "the first account's details are not offered to the next")
+        }
+
     @Test
     fun `deleting the account sends Apple's code and forgets the session`() =
         runTest {
@@ -281,6 +352,9 @@ class AuthApiServiceTest {
                 """"account":{"id":"8a5d2c1e-0b7f-4e3a-9c6d-1f2e3a4b5c6d","locale":"ar","providers":["google"],"profileComplete":false}}}"""
 
         const val PROMPT_TIMEOUT_MS = 5_000L
+
+        /** Another account's sign-in (GAP-M4 R1-1). */
+        val OTHER_TOKENS = AuthTokens("at-2", "2099-10-13T10:15:00+03:00", "rt-2", "2099-11-12T10:00:00+03:00")
 
         /** openapi `Account` from `getMe`: a phone but no name, so not complete. */
         const val ACCOUNT_WITHOUT_NAME =

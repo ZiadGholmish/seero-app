@@ -128,8 +128,12 @@ internal interface AuthRepository {
 internal class DefaultAuthRepository(
     private val api: AuthApiService,
     private val authSession: AuthSession,
-    /** App lifetime, as this single's: [askForMissingProfile] outlives the screen that asks (GAP-M1 R2-1). */
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /**
+     * App lifetime, as this single's: [askForMissingProfile] outlives the screen that asks (GAP-M1 R2-1). Main, immediate
+     * (GAP-M1 R3-1): the last check before the ask and the ask itself run on the thread the sheet closes on after a
+     * sign-out, so the two cannot interleave and leave the sheet over a signed-out app.
+     */
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : AuthRepository {
     override val session: StateFlow<SessionState> = authSession.state
 
@@ -180,20 +184,26 @@ internal class DefaultAuthRepository(
         }
 
     override fun askForMissingProfile(hint: ContactHint?) {
-        scope.launch { missingProfilePrompt(session, hint, ::readMe)?.let(::askForProfile) }
+        scope.launch {
+            // GAP-M4 R1-1: the account read is about the sign-in it was sent for. A sign-out and another account's
+            // sign-in during it make its answer someone else's: neither written into the session nor asked.
+            val forSignIn = authSession.signInGeneration()
+            val ask = missingProfilePrompt(session, hint) { readMe(forSignIn) } ?: return@launch
+            if (authSession.signInGeneration() == forSignIn) askForProfile(ask)
+        }
     }
 
     /**
      * `getMe`, keeping the session in step when it says the profile is complete (GAP-M1 R3-2): finished on another
      * device, or a session stored before it was. Checkout waits for the session's `profileComplete` to pay (GAP-M4), so
-     * left stale, each pay tap would ask, find nothing to ask, and pay nothing.
+     * left stale, each pay tap would ask, find nothing to ask, and pay nothing. Written only into [forSignIn]'s session.
      */
-    private suspend fun readMe(): AppResult<AccountDto> =
+    private suspend fun readMe(forSignIn: Long): AppResult<AccountDto> =
         api.me().also { result ->
             val account = (result as? AppResult.Success)?.data ?: return@also
             val stale = (session.value as? SessionState.SignedIn)?.profileComplete == false
             if (account.profileComplete && stale) {
-                authSession.updateAccount(account.name, account.profileComplete, account.providers, account.locale)
+                authSession.updateAccount(account.name, account.profileComplete, account.providers, account.locale, forSignIn)
             }
         }
 

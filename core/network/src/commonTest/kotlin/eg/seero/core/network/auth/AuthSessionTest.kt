@@ -459,6 +459,32 @@ class AuthSessionTest {
             assertFalse(session.state.value is SessionState.SignedIn)
         }
 
+    /**
+     * GAP-M4 R1-1: an account read made for one sign-in lands after a sign-out and another account's sign-in. Written,
+     * it would mark the new account's profile complete, and checkout would pay without asking for its name and phone.
+     */
+    @Test
+    fun `an account answer for a sign-in that has ended is not written onto the next one`() =
+        runTest {
+            val store = MemoryStore(StoredSession(tokens("a1", "r1"), accountName = "Sara", profileComplete = false))
+            val session = AuthSession(store, clock)
+            val forSara = session.signInGeneration()
+
+            session.clear()
+            session.signedIn(tokens("b1", "s1"), accountName = null, profileComplete = false, providers = listOf("apple"))
+            session.updateAccount("Sara", profileComplete = true, providers = listOf("google"), forSignIn = forSara)
+
+            assertEquals(
+                SessionState.SignedIn(accountName = null, profileComplete = false, providers = setOf("apple")),
+                session.state.value,
+            )
+            assertEquals(false, store.session?.profileComplete)
+
+            // The same sign-in's answer is kept.
+            session.updateAccount("Mona", profileComplete = true, providers = listOf("apple"), forSignIn = session.signInGeneration())
+            assertEquals(true, store.session?.profileComplete)
+        }
+
     /** A list the MockEngine's threads append to. */
     private class Recorded {
         private val lock = Mutex()

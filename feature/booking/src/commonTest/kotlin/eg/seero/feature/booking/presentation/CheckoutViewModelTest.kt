@@ -457,6 +457,31 @@ class CheckoutViewModelTest {
             vm.onStop()
         }
 
+    /**
+     * The hold runs out while "One more step" is up over the checkout: the screen goes the usual way (zero, re-read,
+     * EXPIRED), and a Save after that starts no payment for seats that are gone.
+     */
+    @Test
+    fun `GAP-M4 - the hold runs out under the sheet - the expired path runs and Save pays nothing`() =
+        runViewModelTest {
+            val repo = incompleteRepository()
+            val vm = started(repo)
+            vm.pay()
+            runCurrent()
+            vm.onProfileAskShown()
+
+            status = "EXPIRED"
+            advanceTimeBy(16.minutes)
+            runCurrent()
+            assertEquals(HoldPhase.Expired, vm.uiState.value.phase)
+
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+            assertTrue(repo.payments.isEmpty())
+            assertEquals(HoldPhase.Expired, vm.uiState.value.phase)
+            vm.onStop()
+        }
+
     @Test
     fun `GAP-M1 - the booking's name and phone are the payer's from the start`() =
         runViewModelTest {
