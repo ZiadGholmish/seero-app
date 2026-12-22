@@ -64,6 +64,7 @@ import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.appearance_dark
 import eg.seero.core.localization.generated.resources.appearance_light
 import eg.seero.core.localization.generated.resources.appearance_system
+import eg.seero.core.localization.generated.resources.host_mode_title
 import eg.seero.core.localization.generated.resources.liked_trips_title
 import eg.seero.core.localization.generated.resources.profile_about
 import eg.seero.core.localization.generated.resources.profile_appearance
@@ -71,8 +72,11 @@ import eg.seero.core.localization.generated.resources.profile_can_browse
 import eg.seero.core.localization.generated.resources.profile_can_hold
 import eg.seero.core.localization.generated.resources.profile_can_waitlist
 import eg.seero.core.localization.generated.resources.profile_guide
+import eg.seero.core.localization.generated.resources.profile_guide_mode
+import eg.seero.core.localization.generated.resources.profile_guide_mode_sub
 import eg.seero.core.localization.generated.resources.profile_guide_sub
 import eg.seero.core.localization.generated.resources.profile_host_mode
+import eg.seero.core.localization.generated.resources.profile_host_mode_account_sub
 import eg.seero.core.localization.generated.resources.profile_host_mode_sub
 import eg.seero.core.localization.generated.resources.profile_name_phone
 import eg.seero.core.localization.generated.resources.profile_personal_info
@@ -249,14 +253,16 @@ internal fun ProfileContent(
                 value = appVersion,
                 valueLtr = true,
             )
-        // M5-M1: host mode, for hosts, whether or not they are signed in as travellers (it has its own sign-in).
+        // M5-M1: host mode, for hosts, whether or not they are signed in as travellers (it has its own sign-in). MGH-M1:
+        // an account whose sign-in carries HOST (a guide who runs a host) opens it on this sign-in: "Host mode", no password.
+        val onAccount = (state.session as? SessionState.SignedIn)?.isHost == true
         val hostMode =
             ProfileRow(
                 SeeroIcons.Groups,
-                stringResource(Res.string.profile_host_mode),
+                stringResource(if (onAccount) Res.string.host_mode_title else Res.string.profile_host_mode),
                 ROW_HOST_MODE,
                 actions.onHostMode,
-                sub = stringResource(Res.string.profile_host_mode_sub),
+                sub = stringResource(if (onAccount) Res.string.profile_host_mode_account_sub else Res.string.profile_host_mode_sub),
             )
         when (val session = state.session) {
             // Nothing until the store has answered, so a signed-in reader never sees the sign-in card flash.
@@ -292,15 +298,16 @@ internal fun ProfileContent(
                 // About here once they have something to open.
                 ProfileRowGroup(listOf(about))
                 // MG-M1: work as a trip guide, next to host mode. Signed in only: a guide profile belongs to an account.
+                // MGH-M1: a guide sees "Guide mode"; with HOST too, both modes sit here, each a tap away on one sign-in.
                 ProfileRowGroup(
                     listOf(
                         hostMode,
                         ProfileRow(
                             SeeroIcons.TravelExplore,
-                            stringResource(Res.string.profile_guide),
+                            stringResource(if (session.isGuide) Res.string.profile_guide_mode else Res.string.profile_guide),
                             ROW_GUIDE,
                             actions.onGuide,
-                            sub = stringResource(Res.string.profile_guide_sub),
+                            sub = stringResource(if (session.isGuide) Res.string.profile_guide_mode_sub else Res.string.profile_guide_sub),
                         ),
                     ),
                 )

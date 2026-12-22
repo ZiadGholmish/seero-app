@@ -17,6 +17,8 @@ class SessionStorageTest {
             accountName = "سارة علي",
             profileComplete = true,
             providers = listOf("apple", "google"),
+            // MGH-M1: the session's roles, which decide the modes offered.
+            roles = listOf("CUSTOMER", "GUIDE", "HOST"),
         )
 
     @Test
@@ -29,6 +31,12 @@ class SessionStorageTest {
         assertNull(SessionCodec.decode(null))
         assertNull(SessionCodec.decode("not json"))
         assertNull(SessionCodec.decode("""{"tokens":{"accessToken":"a1"}}"""), "a token set missing its parts")
+    }
+
+    @Test
+    fun `a session kept before roles were stored reads with roles unknown`() {
+        val before = SessionCodec.encode(session.copy(roles = null))
+        assertNull(SessionCodec.decode(before)?.roles)
     }
 
     @Test

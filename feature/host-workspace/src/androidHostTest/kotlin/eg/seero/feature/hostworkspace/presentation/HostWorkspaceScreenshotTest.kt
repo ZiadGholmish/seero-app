@@ -217,6 +217,15 @@ class HostWorkspaceScreenshotTest {
             Home(home(access = HostAccess.Ready(sampleMe(name = "Ashraf El Bahr"))), HostTab.Profile)
         }
 
+    /** MGH-M1: host mode on the account's own sign-in (a guide who runs a host): no "Sign out of host mode". */
+    @Test fun profileOnAccountAr() =
+        shoot("host_profile_on_account", AppLanguage.ARABIC) { Home(home().copy(onAccountSignIn = true), HostTab.Profile) }
+
+    @Test fun profileOnAccountEn() =
+        shoot("host_profile_on_account", AppLanguage.ENGLISH) {
+            Home(home(access = HostAccess.Ready(sampleMe(name = "Ashraf El Bahr"))).copy(onAccountSignIn = true), HostTab.Profile)
+        }
+
     @Test fun suspendedAr() = shoot("host_suspended", AppLanguage.ARABIC) { Home(home(access = HostAccess.Suspended), HostTab.Departures) }
 
     @Test fun suspendedEn() = shoot("host_suspended", AppLanguage.ENGLISH) { Home(home(access = HostAccess.Suspended), HostTab.Departures) }

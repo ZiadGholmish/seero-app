@@ -1104,6 +1104,10 @@
     <!-- MG-M1: البروفايل ← اشتغل مرشد رحلات: بروفايل المرشد، كود الدعوة، الأيام اللي مش فاضي فيها. -->
     <string name="profile_guide">اشتغل مرشد رحلات</string>
     <string name="profile_guide_sub">البروفايل، كود الدعوة وأيام الأجازة</string>
+    <!-- MGH-M1: حساب مضيف ومرشد في نفس الوقت يشوف الوضعين هنا، بنفس الدخول (من غير كلمة سر لوضع المضيف). -->
+    <string name="profile_host_mode_account_sub">مواعيدك، بنفس الحساب ده</string>
+    <string name="profile_guide_mode">وضع المرشد</string>
+    <string name="profile_guide_mode_sub">طلباتك ومواعيدك وبروفايل المرشد</string>
     <string name="guide_title">مرشد رحلات</string>
     <string name="guide_intro_title">اشتغل مرشد مع مضيفين سيرو</string>
     <string name="guide_intro_body">المضيفين اللي يعرفوك يضيفوك لرحلاتهم بكود الدعوة بتاعك. هتشوف بس الرحلات اللي توافق عليها، وتمسح تذاكرها.</string>

@@ -59,23 +59,25 @@ val networkModule =
         // Host mode's sign-in and client (M5-M1): a second session over its own secure item, and a second client whose
         // bearer is the host's. Typed holders, so `get<AuthSession>()` and `get<HttpClient>()` stay the traveller's.
         // The host session reaches the server through the host client, resolved lazily as the traveller's is.
+        // MGH-M1: host mode also opens on the traveller's own sign-in when it carries HOST (a guide's passwordless host
+        // login), so the host session is given the traveller's to fall back on; its refreshes stay the traveller's own.
         single {
             val scope = this
-            HostSession(store = get<HostSessionStore>()).also { host ->
+            HostSession(store = get<HostSessionStore>(), account = get<AuthSession>()).also { host ->
                 host.session.remote = HttpSessionRemote { scope.get<HostHttpClient>().client }
             }
         }
         single {
-            val config = get<ApiConfig>()
-            val language = get<LanguageTagProvider>()
-            val session = get<HostSession>().session
             // No install secret: no host route takes one (the plugin adds headers only to requests that ask).
-            val deviceIds = get<DeviceIdSource>()
             HostHttpClient(
-                when (val engine = getOrNull<HttpClientEngine>()) {
-                    null -> HttpClientFactory.create(config, language, session, deviceIds, installSecrets = null, upgrades = get())
-                    else -> HttpClientFactory.createWith(engine, config, language, session, deviceIds, upgrades = get())
-                },
+                HttpClientFactory.createHost(
+                    engine = getOrNull<HttpClientEngine>(),
+                    config = get<ApiConfig>(),
+                    languageTagProvider = get<LanguageTagProvider>(),
+                    session = get<HostSession>(),
+                    deviceIds = get<DeviceIdSource>(),
+                    upgrades = get(),
+                ),
             )
         }
         // This install's registration (`registerDevice`, M3-M5), started by the app at launch. The push channel is the

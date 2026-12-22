@@ -58,7 +58,7 @@ internal const val HEADER_INSTALL_SECRET = "X-Install-Secret"
  * the rules (see its doc).
  */
 internal fun seeroAuth(
-    session: AuthSession,
+    session: BearerSource,
     deviceIds: DeviceIdSource,
     installSecrets: InstallSecretStore?,
 ) = createClientPlugin("SeeroAuth") {
@@ -94,6 +94,28 @@ internal fun seeroAuth(
 
 private fun bearer(token: String) = "Bearer $token"
 
+/**
+ * Where a client's bearer comes from: one [AuthSession] for the traveller's client ([asBearer]), and for host mode's
+ * client whichever sign-in host mode is on (`HostSession`, MGH-M1). The plugin's three steps, as [AuthSession] has them.
+ */
+internal interface BearerSource {
+    suspend fun accessTokenForRequest(): String?
+
+    suspend fun refreshAfterRejection(rejected: String): String?
+
+    suspend fun dropIfCurrent(rejected: String)
+}
+
+/** This session as a client's bearer: its token, its refresh, its sign-out on a 401 nothing could cure. */
+internal fun AuthSession.asBearer(): BearerSource =
+    object : BearerSource {
+        override suspend fun accessTokenForRequest() = this@asBearer.accessTokenForRequest()
+
+        override suspend fun refreshAfterRejection(rejected: String) = this@asBearer.refreshAfterRejection(rejected)
+
+        override suspend fun dropIfCurrent(rejected: String) = this@asBearer.dropIfCurrent(rejected)
+    }
+
 /** A device id the store cannot give is left out: the header is optional, the request still goes. */
 private suspend fun deviceIdOrNull(deviceIds: DeviceIdSource): String? =
     try {
@@ -125,14 +147,14 @@ internal data class RefreshRequestDto(
     val refreshToken: String,
 )
 
-/** openapi `Tokens`. [roles] is not needed on the device. */
+/** openapi `Tokens`. [roles] decide the modes the app offers (MGH-M1); required by the contract, null if ever absent. */
 @Serializable
 internal data class TokensDto(
     val accessToken: String,
     val accessTokenExpiresAt: String,
     val refreshToken: String,
     val refreshTokenExpiresAt: String,
-    val roles: List<String> = emptyList(),
+    val roles: List<String>? = null,
 )
 
 /** [client] is resolved on first use (see `networkModule`): building the session must not build the client. */
@@ -152,7 +174,7 @@ internal class HttpSessionRemote(
         return when (result) {
             is AppResult.Success ->
                 result.data.run {
-                    RefreshOutcome.Refreshed(AuthTokens(accessToken, accessTokenExpiresAt, this.refreshToken, refreshTokenExpiresAt))
+                    RefreshOutcome.Refreshed(AuthTokens(accessToken, accessTokenExpiresAt, this.refreshToken, refreshTokenExpiresAt), roles)
                 }
             is AppResult.Failure -> result.error.toOutcome()
         }

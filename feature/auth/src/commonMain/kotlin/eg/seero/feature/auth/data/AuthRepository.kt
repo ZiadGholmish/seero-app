@@ -170,6 +170,8 @@ internal class DefaultAuthRepository(
                     providers = signIn.account.providers,
                     // The account's language (M3-M21): core:network's AccountLocaleSync tells it the app's if they differ.
                     locale = signIn.account.locale,
+                    // MGH-M1: HOST opens host mode on this sign-in (a guide's passwordless host login), GUIDE guide mode.
+                    roles = signIn.roles,
                 )
                 if (!signIn.account.profileComplete) askForProfile(signIn.account.profilePrompt(hint))
                 AppResult.Success(signIn.account)

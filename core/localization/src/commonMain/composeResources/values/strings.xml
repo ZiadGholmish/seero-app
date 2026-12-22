@@ -1063,6 +1063,10 @@
     <!-- MG-M1: Profile → Work as a trip guide (a freelance guide / مرشد): the guide profile, invite code, days off. -->
     <string name="profile_guide">Work as a trip guide</string>
     <string name="profile_guide_sub">Profile, invite code, days off</string>
+    <!-- MGH-M1: an account that is both a host and a guide sees both modes here, on one sign-in (no password for host mode). -->
+    <string name="profile_host_mode_account_sub">Your dates, on this sign-in</string>
+    <string name="profile_guide_mode">Guide mode</string>
+    <string name="profile_guide_mode_sub">Your requests, dates and guide profile</string>
     <string name="guide_title">Trip guide</string>
     <string name="guide_intro_title">Guide trips for Seero hosts</string>
     <string name="guide_intro_body">Hosts who know you add you to their trips with your invite code. You see only the trips you accept, and scan their tickets.</string>

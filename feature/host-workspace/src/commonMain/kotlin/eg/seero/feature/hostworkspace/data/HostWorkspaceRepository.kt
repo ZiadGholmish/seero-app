@@ -55,6 +55,12 @@ internal interface HostWorkspaceRepository {
     /** Which host sign-in an answer belongs to (HostSession.currentSignIn): the scanner drops one from an ended sign-in. */
     val currentSignIn: Long
 
+    /**
+     * Host mode runs on the traveller's own sign-in, which carries `HOST` (MGH-M1, HostSession.onAccountSignIn): no host
+     * sign-in of its own to end, and the password form is never the way back in.
+     */
+    val onAccountSignIn: Boolean
+
     suspend fun loadSession(): SessionState
 
     suspend fun signIn(
@@ -149,6 +155,8 @@ internal class DefaultHostWorkspaceRepository(
     override val session: StateFlow<SessionState> get() = hostSession.state
 
     override val currentSignIn: Long get() = hostSession.currentSignIn
+
+    override val onAccountSignIn: Boolean get() = hostSession.onAccountSignIn
 
     override suspend fun loadSession(): SessionState = hostSession.load()
 

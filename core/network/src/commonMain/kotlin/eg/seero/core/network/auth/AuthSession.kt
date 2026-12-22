@@ -21,11 +21,32 @@ sealed interface SessionState {
 
     data object SignedOut : SessionState
 
+    /**
+     * [roles] are the session's roles as the server last issued them (openapi `Tokens.roles`; empty while not known, a
+     * sign-in kept before MGH-M1, until its next refresh). They decide which modes the app offers ([isHost], [isGuide]),
+     * never what the server allows.
+     */
     data class SignedIn(
         val accountName: String?,
         val profileComplete: Boolean,
         val providers: Set<String>,
-    ) : SessionState
+        val roles: Set<String> = emptySet(),
+    ) : SessionState {
+        /** The account runs a host (MGH-M1): host mode opens on this sign-in, no password asked. */
+        val isHost: Boolean get() = SessionRoles.HOST in roles
+
+        /** The account has a guide profile (MG-B1): guide mode works on this sign-in. */
+        val isGuide: Boolean get() = SessionRoles.GUIDE in roles
+    }
+}
+
+/**
+ * The values of openapi `Tokens.roles` the app acts on. Others (CUSTOMER, staff roles, one added later) are kept but
+ * change nothing on the device.
+ */
+object SessionRoles {
+    const val HOST = "HOST"
+    const val GUIDE = "GUIDE"
 }
 
 /**
@@ -54,6 +75,9 @@ class AuthSession(
     private val mutex = Mutex()
     private var loaded = false
     private var current: StoredSession? = null
+
+    /** The access token the last refresh replaced: a 401 to it is still this sign-in's to cure ([sentBy]). */
+    private var replacedAccessToken: String? = null
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Unknown)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -96,17 +120,22 @@ class AuthSession(
             _state.value
         }
 
-    /** A successful sign-in (`signInWithProvider`): keeps the tokens and the account summary, its [locale] included. */
+    /**
+     * A successful sign-in (`signInWithProvider`): keeps the tokens and the account summary, its [locale] and the session's
+     * [roles] (MGH-M1; null when the answer did not say) included.
+     */
     suspend fun signedIn(
         tokens: AuthTokens,
         accountName: String?,
         profileComplete: Boolean,
         providers: List<String>,
         locale: String? = null,
+        roles: List<String>? = null,
     ) = mutex.withLock {
         loaded = true
         generation++
-        save(StoredSession(tokens, accountName, profileComplete, providers, accountLocale = locale))
+        replacedAccessToken = null
+        save(StoredSession(tokens, accountName, profileComplete, providers, accountLocale = locale, roles = roles))
     }
 
     /**
@@ -229,6 +258,17 @@ class AuthSession(
             if (current?.tokens?.accessToken == rejected) save(null)
         }
 
+    /**
+     * Whether [token] is this sign-in's access token, now or the one the last refresh replaced (MGH-M1 review #2): host
+     * mode's client, which may send either of two sessions' tokens, asks the one that sent a rejected token to cure it.
+     */
+    internal suspend fun sentBy(token: String): Boolean =
+        mutex.withLock {
+            ensureLoaded()
+            val now = current?.tokens?.accessToken
+            now != null && (token == now || token == replacedAccessToken)
+        }
+
     /** Holding [mutex]. [seen] is the access token the caller has; a different one means a refresh already ran. */
     private suspend fun refreshLocked(seen: String): String? {
         val session = current ?: return null
@@ -236,7 +276,9 @@ class AuthSession(
         val remote = remote ?: return session.tokens.accessToken
         return when (val outcome = remote.refresh(session.tokens.refreshToken)) {
             is RefreshOutcome.Refreshed -> {
-                save(session.copy(tokens = outcome.tokens))
+                replacedAccessToken = session.tokens.accessToken
+                // The roles come again with every refresh (MGH-M1): a HOST staff took away leaves here, host mode with it.
+                save(session.copy(tokens = outcome.tokens, roles = outcome.roles ?: session.roles))
                 outcome.tokens.accessToken
             }
             RefreshOutcome.Rejected, RefreshOutcome.Lost -> {
@@ -267,7 +309,10 @@ class AuthSession(
     /** Memory first (so a failed write still takes effect for this run), then the secure store. */
     private suspend fun save(session: StoredSession?) {
         // Every way out (sign-out, deletion, a refused refresh, a 401 nothing could cure) ends this sign-in.
-        if (session == null) generation++
+        if (session == null) {
+            generation++
+            replacedAccessToken = null
+        }
         current = session
         knownAccountLocale.value = session?.accountLocale
         _state.value = session.toState()
@@ -290,7 +335,7 @@ class AuthSession(
         if (this == null) {
             SessionState.SignedOut
         } else {
-            SessionState.SignedIn(accountName, profileComplete, providers.toSet())
+            SessionState.SignedIn(accountName, profileComplete, providers.toSet(), roles.orEmpty().toSet())
         }
 
     private companion object {
@@ -304,6 +349,8 @@ class AuthSession(
 internal sealed interface RefreshOutcome {
     data class Refreshed(
         val tokens: AuthTokens,
+        /** The new token's roles; null when the answer had none to give (kept as they were then). */
+        val roles: List<String>? = null,
     ) : RefreshOutcome
 
     /** The server refused the token (401/400): it is retired, revoked or unknown. */

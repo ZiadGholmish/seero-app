@@ -70,6 +70,9 @@ internal class FakeHostWorkspaceRepository(
     /** Bumped by a test to stand for another host signing in while a request was out. */
     override var currentSignIn: Long = 1L
 
+    /** Set by a test to stand for host mode on the traveller's own sign-in (MGH-M1). */
+    override var onAccountSignIn: Boolean = false
+
     val signIns = mutableListOf<Pair<String, String>>()
     val changes = mutableListOf<Pair<String, String>>()
     val departureReads = mutableListOf<String>()

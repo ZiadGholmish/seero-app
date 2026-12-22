@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -125,26 +126,33 @@ internal fun HostModeScreen(
     signIn: HostSignInViewModel = koinViewModel(),
 ) {
     val state by home.uiState.collectAsStateWithLifecycle()
+    // MGH-M1: host mode ended under the traveller's own sign-in (HOST dropped at a refresh): back to the traveller app,
+    // never the password form, which this account cannot use.
+    val exit by rememberUpdatedState(onExit)
+    LaunchedEffect(state.left) { if (state.left) exit() }
     when (state.session) {
         SessionState.Unknown -> SeeroLoadingView(Modifier.background(MaterialTheme.colorScheme.surface))
-        SessionState.SignedOut -> {
-            val form by signIn.uiState.collectAsStateWithLifecycle()
-            HostSignInContent(
-                state = form,
-                actions =
-                    HostSignInActions(
-                        onExit = onExit,
-                        onEmail = signIn::onEmail,
-                        onPassword = signIn::onPassword,
-                        onTogglePassword = signIn::togglePasswordShown,
-                        onSignIn = signIn::signIn,
-                        onNewPassword = signIn::onNewPassword,
-                        onConfirmPassword = signIn::onConfirmPassword,
-                        onChangePassword = signIn::changePassword,
-                        onOtherAccount = signIn::backToCredentials,
-                    ),
-            )
-        }
+        SessionState.SignedOut ->
+            if (state.left) {
+                SeeroLoadingView(Modifier.background(MaterialTheme.colorScheme.surface))
+            } else {
+                val form by signIn.uiState.collectAsStateWithLifecycle()
+                HostSignInContent(
+                    state = form,
+                    actions =
+                        HostSignInActions(
+                            onExit = onExit,
+                            onEmail = signIn::onEmail,
+                            onPassword = signIn::onPassword,
+                            onTogglePassword = signIn::togglePasswordShown,
+                            onSignIn = signIn::signIn,
+                            onNewPassword = signIn::onNewPassword,
+                            onConfirmPassword = signIn::onConfirmPassword,
+                            onChangePassword = signIn::changePassword,
+                            onOtherAccount = signIn::backToCredentials,
+                        ),
+                )
+            }
         is SessionState.SignedIn -> {
             RefreshesOnReturn(home::refresh)
             val suspended = state.access == HostAccess.Suspended
@@ -270,7 +278,7 @@ internal fun HostHomeContent(
                 when (tab) {
                     HostTab.Departures -> DeparturesPane(state.departures, actions, Modifier.weight(1f))
                     HostTab.Earnings -> earnings(Modifier.weight(1f))
-                    HostTab.Profile -> ProfilePane(access.me, state.signingOut, actions, Modifier.weight(1f))
+                    HostTab.Profile -> ProfilePane(access.me, state, actions, Modifier.weight(1f))
                 }
             }
     }
@@ -505,7 +513,7 @@ internal fun statusBadge(status: String): SeeroBadge.Props? =
 @Composable
 private fun ProfilePane(
     me: HostMeDto,
-    signingOut: Boolean,
+    state: HostHomeUiState,
     actions: HostHomeActions,
     modifier: Modifier = Modifier,
 ) {
@@ -575,16 +583,19 @@ private fun ProfilePane(
             color = SeeroTheme.colors.onSurfaceSecondary,
         )
         HostOutlinedButton(stringResource(Res.string.host_mode_exit), actions.onExit, Modifier.testTag(HOST_PROFILE_EXIT_TAG))
-        TextButton(
-            onClick = actions.onSignOut,
-            enabled = !signingOut,
-            modifier = Modifier.fillMaxWidth().heightIn(min = SeeroSize.touchTarget).testTag(HOST_SIGN_OUT_TAG),
-        ) {
-            Text(
-                stringResource(Res.string.host_sign_out),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.error,
-            )
+        // MGH-M1: on the traveller's own sign-in there is no host sign-in to end; Profile's sign-out ends that one.
+        if (!state.onAccountSignIn) {
+            TextButton(
+                onClick = actions.onSignOut,
+                enabled = !state.signingOut,
+                modifier = Modifier.fillMaxWidth().heightIn(min = SeeroSize.touchTarget).testTag(HOST_SIGN_OUT_TAG),
+            ) {
+                Text(
+                    stringResource(Res.string.host_sign_out),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
@@ -669,13 +680,22 @@ private fun BlockedNotice(
             textAlign = TextAlign.Center,
         )
         HostOutlinedButton(stringResource(Res.string.host_mode_exit), actions.onExit)
-        TextButton(onClick = actions.onSignOut, enabled = !state.signingOut, modifier = Modifier.testTag(HOST_SIGN_OUT_TAG)) {
-            Text(
-                stringResource(Res.string.host_sign_out),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
+        if (!state.onAccountSignIn) SignOutOfHostMode(state, actions)
+    }
+}
+
+/** "Sign out of host mode", for host mode's own (password) sign-in only. */
+@Composable
+private fun SignOutOfHostMode(
+    state: HostHomeUiState,
+    actions: HostHomeActions,
+) {
+    TextButton(onClick = actions.onSignOut, enabled = !state.signingOut, modifier = Modifier.testTag(HOST_SIGN_OUT_TAG)) {
+        Text(
+            stringResource(Res.string.host_sign_out),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.error,
+        )
     }
 }
 

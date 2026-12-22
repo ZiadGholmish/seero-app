@@ -13,7 +13,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /** M5-M1: host mode's shell follows host mode's own session, and says why it cannot open when it cannot. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,5 +103,38 @@ class HostHomeViewModelTest {
             assertEquals(1, repository.signOuts)
             assertIs<SessionState.SignedOut>(vm.uiState.value.session)
             assertEquals(HostAccess.Loading, vm.uiState.value.access)
+        }
+
+    @Test
+    fun `on the account's own sign-in - no host sign-out - and losing HOST leaves host mode`() =
+        runViewModelTest {
+            val repository = FakeHostWorkspaceRepository().apply { onAccountSignIn = true }
+            val vm = HostHomeViewModel(repository)
+            runCurrent()
+            assertTrue(vm.uiState.value.onAccountSignIn)
+            assertIs<HostAccess.Ready>(vm.uiState.value.access)
+
+            // Nothing of host mode's own to end: the traveller's sign-in is never touched from here.
+            vm.signOut()
+            runCurrent()
+            assertEquals(0, repository.signOuts)
+
+            // A refresh dropped HOST (staff disabled the passwordless login): leave, never the password form.
+            repository.onAccountSignIn = false
+            repository.sessionFlow.value = SessionState.SignedOut
+            runCurrent()
+            assertTrue(vm.uiState.value.left)
+            assertFalse(vm.uiState.value.onAccountSignIn)
+        }
+
+    @Test
+    fun `signing out of a password sign-in does not count as leaving`() =
+        runViewModelTest {
+            val repository = FakeHostWorkspaceRepository()
+            val vm = HostHomeViewModel(repository)
+            runCurrent()
+            vm.signOut()
+            runCurrent()
+            assertFalse(vm.uiState.value.left)
         }
 }

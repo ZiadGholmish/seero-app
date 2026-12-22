@@ -4,8 +4,10 @@ import co.touchlab.kermit.Logger
 import eg.seero.core.common.auth.DeviceIdSource
 import eg.seero.core.common.auth.InstallSecretStore
 import eg.seero.core.network.auth.AuthSession
+import eg.seero.core.network.auth.BearerSource
 import eg.seero.core.network.auth.HostSession
 import eg.seero.core.network.auth.HttpSessionRemote
+import eg.seero.core.network.auth.asBearer
 import eg.seero.core.network.auth.seeroAuth
 import eg.seero.core.network.version.AppVersionHeaders
 import eg.seero.core.network.version.StoreVersion
@@ -58,7 +60,7 @@ internal object HttpClientFactory {
         deviceIds: DeviceIdSource,
         installSecrets: InstallSecretStore?,
         upgrades: UpgradeRequiredSignal?,
-    ): HttpClient = HttpClient { configure(config, languageTagProvider, session, deviceIds, installSecrets, upgrades) }
+    ): HttpClient = HttpClient { configure(config, languageTagProvider, session.asBearer(), deviceIds, installSecrets, upgrades) }
 
     fun create(
         engine: HttpClientEngine,
@@ -69,24 +71,34 @@ internal object HttpClientFactory {
         installSecrets: InstallSecretStore? = null,
         upgrades: UpgradeRequiredSignal? = null,
     ): HttpClient =
-        HttpClient(engine) { configure(config, languageTagProvider, session, deviceIds, installSecrets, upgrades) }
+        HttpClient(engine) { configure(config, languageTagProvider, session?.asBearer(), deviceIds, installSecrets, upgrades) }
             // Tests build the client directly; it is the session's way to the server then.
             .also { client -> session?.remote = HttpSessionRemote { client } }
 
-    /** As [create] on [engine], without making the client [session]'s way to the server (the Koin module does that). */
-    fun createWith(
-        engine: HttpClientEngine,
+    /**
+     * Host mode's client (M5-M1): its bearer is whichever sign-in host mode is on ([HostSession]: the host's own password
+     * sign-in, else the traveller's when it carries `HOST`, MGH-M1). No install secret: no host route takes one. On
+     * [engine] when given (a test's MockEngine), else the platform's. The host session's way to the server is set by the
+     * caller (the Koin module, [hostApiHttpClient]).
+     */
+    internal fun createHost(
+        engine: HttpClientEngine?,
         config: ApiConfig,
         languageTagProvider: LanguageTagProvider,
-        session: AuthSession,
-        deviceIds: DeviceIdSource,
+        session: HostSession,
+        deviceIds: DeviceIdSource?,
         upgrades: UpgradeRequiredSignal? = null,
-    ): HttpClient = HttpClient(engine) { configure(config, languageTagProvider, session, deviceIds, installSecrets = null, upgrades) }
+    ): HttpClient {
+        val setup: HttpClientConfig<*>.() -> Unit = {
+            configure(config, languageTagProvider, session.bearer, deviceIds, installSecrets = null, upgrades)
+        }
+        return if (engine == null) HttpClient(setup) else HttpClient(engine, setup)
+    }
 
     private fun HttpClientConfig<*>.configure(
         config: ApiConfig,
         languageTagProvider: LanguageTagProvider,
-        session: AuthSession?,
+        session: BearerSource?,
         deviceIds: DeviceIdSource?,
         installSecrets: InstallSecretStore?,
         upgrades: UpgradeRequiredSignal?,
@@ -167,4 +179,7 @@ fun hostApiHttpClient(
     session: HostSession,
     upgrades: UpgradeRequiredSignal? = null,
     languageTagProvider: LanguageTagProvider,
-): HttpClient = HttpClientFactory.create(engine, config, languageTagProvider, session.session, deviceIds = null, upgrades = upgrades)
+): HttpClient =
+    HttpClientFactory
+        .createHost(engine, config, languageTagProvider, session, deviceIds = null, upgrades = upgrades)
+        .also { client -> session.session.remote = HttpSessionRemote { client } }

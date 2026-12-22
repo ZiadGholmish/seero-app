@@ -12,7 +12,7 @@ internal data class SignInRequest(
 
 /**
  * openapi `SignIn`: `Tokens` plus [newAccount] and [account]. The tokens are handed straight to
- * core:network's `AuthSession`; [roles] is not used on the device.
+ * core:network's `AuthSession`, [roles] with them (MGH-M1: they decide whether host and guide mode are offered).
  */
 @Serializable
 internal data class SignInDto(
@@ -20,7 +20,7 @@ internal data class SignInDto(
     val accessTokenExpiresAt: String,
     val refreshToken: String,
     val refreshTokenExpiresAt: String,
-    val roles: List<String> = emptyList(),
+    val roles: List<String>? = null,
     val newAccount: Boolean = false,
     val account: AccountDto,
 )

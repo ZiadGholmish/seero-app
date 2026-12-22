@@ -33,6 +33,7 @@ data class StoredSession(
     val profileComplete: Boolean = false,
     val providers: List<String> = emptyList(),
     val accountLocale: String? = null,
+    val roles: List<String>? = null,
 )
 
 /** Where [StoredSession] is kept (Keychain on iOS, Keystore-encrypted on Android; core:datastore). */

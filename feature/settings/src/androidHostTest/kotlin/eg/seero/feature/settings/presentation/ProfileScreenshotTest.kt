@@ -94,6 +94,33 @@ class ProfileScreenshotTest {
             ProfileUiState(language = AppLanguage.ARABIC, appearance = AppAppearance.LIGHT, session = google, account = account()),
         )
 
+    /** MGH-M1: an account that is both a host and a guide sees "Host mode" and "Guide mode", on this one sign-in. */
+    @Test
+    fun bothModesArabic() =
+        profile(
+            "profile_both_modes",
+            AppLanguage.ARABIC,
+            ProfileUiState(
+                language = AppLanguage.ARABIC,
+                appearance = AppAppearance.LIGHT,
+                session = google.copy(roles = setOf("CUSTOMER", "GUIDE", "HOST")),
+                account = account(),
+            ),
+        )
+
+    @Test
+    fun bothModesEnglish() =
+        profile(
+            "profile_both_modes",
+            AppLanguage.ENGLISH,
+            ProfileUiState(
+                language = AppLanguage.ENGLISH,
+                appearance = AppAppearance.LIGHT,
+                session = apple.copy(roles = setOf("CUSTOMER", "GUIDE", "HOST")),
+                account = account(name = "Menna Hassan", email = "x7k2p9q4mz@privaterelay.appleid.com", providers = listOf("apple")),
+            ),
+        )
+
     @Test
     fun signedInEnglish() =
         profile(

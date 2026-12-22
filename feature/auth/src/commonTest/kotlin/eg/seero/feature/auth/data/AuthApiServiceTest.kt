@@ -111,12 +111,14 @@ class AuthApiServiceTest {
             assertFalse("name" in body, "an absent name is left out, not sent as null")
 
             assertEquals(
-                SessionState.SignedIn(accountName = null, profileComplete = false, providers = setOf("google")),
+                SessionState.SignedIn(accountName = null, profileComplete = false, providers = setOf("google"), roles = setOf("CUSTOMER")),
                 session.state.value,
             )
             assertEquals(AuthTokens("at", "2099-10-13T10:15:00+03:00", "rt", "2099-11-12T10:00:00+03:00"), store.session?.tokens)
             // M3-M21: the account's language is kept, so core:network can tell whether it follows the app's.
             assertEquals("ar", store.session?.accountLocale)
+            // MGH-M1: the session's roles are kept, for the modes the app offers.
+            assertEquals(listOf("CUSTOMER"), store.session?.roles)
         }
 
     @Test
@@ -136,7 +138,10 @@ class AuthApiServiceTest {
             assertEquals("Bearer at", patch.headers[HttpHeaders.Authorization])
             assertNull(patch.headers["X-Device-Id"])
             assertNull(patch.headers["X-Install-Secret"], "the secret goes only where the contract asks for it")
-            assertEquals(SessionState.SignedIn("Sara Ali", profileComplete = true, providers = setOf("google")), session.state.value)
+            assertEquals(
+                SessionState.SignedIn("Sara Ali", profileComplete = true, providers = setOf("google"), roles = setOf("CUSTOMER")),
+                session.state.value,
+            )
         }
 
     /**
@@ -191,7 +196,10 @@ class AuthApiServiceTest {
                         session.state.first { (it as? SessionState.SignedIn)?.profileComplete == true }
                     }
                 }
-            assertEquals(SessionState.SignedIn("Sara Ali", profileComplete = true, providers = setOf("google")), updated)
+            assertEquals(
+                SessionState.SignedIn("Sara Ali", profileComplete = true, providers = setOf("google"), roles = setOf("CUSTOMER")),
+                updated,
+            )
             assertEquals(HttpMethod.Get, requests.last().method)
             assertNull(repository.profilePrompt.value, "nothing to ask a complete account")
         }
