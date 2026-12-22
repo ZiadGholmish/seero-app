@@ -24,6 +24,7 @@ import eg.seero.core.network.ApiErrorCodes
 import eg.seero.core.network.ApiErrorReasons
 import eg.seero.core.network.MoneyDto
 import eg.seero.core.network.auth.SessionState
+import eg.seero.core.testing.captureFullScreen
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.feature.booking.data.BookingFixtures
 import eg.seero.feature.booking.data.FakeActiveHoldStore
@@ -204,7 +205,7 @@ class CheckoutScreenshotTest {
         val vm = viewModel(language, payment = AppResult.Failure(declined))
         show(language, vm)
         compose.runOnUiThread { vm.pay() }
-        capture("checkout_declined", language)
+        capture("checkout_declined", language, full = true)
     }
 
     /** 00:42 left: the pay button still works, the countdown in its last-minute colour. */
@@ -234,7 +235,7 @@ class CheckoutScreenshotTest {
         now += 14.minutes + 30.seconds
         show(language, vm)
         compose.runOnUiThread { vm.pay() }
-        capture("checkout_too_late", language)
+        capture("checkout_too_late", language, full = true)
     }
 
     /**
@@ -471,11 +472,20 @@ class CheckoutScreenshotTest {
     private fun capture(
         prefix: String,
         language: AppLanguage,
+        // A payment that did not start opens the error sheet (ERR-M1): a second window, which only the whole screen shows.
+        full: Boolean = false,
     ) {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(SETTLE_MS)
         compose.waitForIdle()
-        compose.captureScreenshot("${prefix}_${language.tag}")
+        if (full) {
+            // The sheet opens on the frame after the refusal lands, then slides up: settle once more.
+            compose.mainClock.advanceTimeBy(SETTLE_MS)
+            compose.waitForIdle()
+            compose.captureFullScreen("${prefix}_${language.tag}")
+        } else {
+            compose.captureScreenshot("${prefix}_${language.tag}")
+        }
     }
 
     private companion object {

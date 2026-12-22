@@ -48,6 +48,7 @@ import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroStepper
 import eg.seero.core.designsystem.components.SeeroTextFields
 import eg.seero.core.designsystem.components.rememberSyncedText
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroBorder
@@ -56,8 +57,11 @@ import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.seeroShadow
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.a11y_busy
+import eg.seero.core.localization.generated.resources.error_title_not_done
 import eg.seero.core.localization.generated.resources.trip_place_opened
 import eg.seero.core.localization.generated.resources.trip_waitlist_date_closed
 import eg.seero.core.localization.generated.resources.trip_waitlist_email
@@ -73,7 +77,6 @@ import eg.seero.core.localization.generated.resources.trip_waitlist_party_increa
 import eg.seero.core.localization.generated.resources.trip_waitlist_party_size
 import eg.seero.core.localization.generated.resources.trip_waitlist_seats_opened
 import eg.seero.core.localization.generated.resources.trip_waitlist_submit
-import eg.seero.core.localization.localizedMessage
 import eg.seero.core.network.ApiErrorCodes
 import eg.seero.feature.tripdetails.presentation.TripDetailUiState
 import eg.seero.feature.tripdetails.presentation.WaitlistForm
@@ -104,6 +107,7 @@ internal class WaitlistPanelState(
     val onDecrease: () -> Unit = {},
     val onIncrease: () -> Unit = {},
     val onJoin: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
 )
 
 /** The button, the form, or the confirmation, in that order of the user's progress. [fullDate] is "Sat 31 Oct". */
@@ -180,8 +184,10 @@ private fun WaitlistFormFields(
                     .onFocusChanged { emailFocused = it.isFocused },
         )
         PartyRow(form.partySize, panel)
-        // The notice's own text is already coral-dark, so the refusal carries an icon to stand apart.
-        form.error?.let { error -> OutcomeRow(waitlistErrorText(error), SeeroIcons.Info, c.error, Modifier) }
+        // A refused join is told in the error sheet (ERR-M1); the form stays as typed for another try.
+        form.error?.let { error ->
+            SeeroErrorSheet(props = SeeroErrorSheet.Props(error = waitlistErrorText(error), onDismiss = panel.onDismissError))
+        }
         NoticeButton(
             text = stringResource(Res.string.trip_waitlist_submit),
             icon = SeeroIcons.NotificationsActive.outlined(),
@@ -196,12 +202,11 @@ private fun WaitlistFormFields(
  * `RATE_LIMITED` on this endpoint means the date's list is full, not "too many tries", so it gets
  * its own sentence; everything else uses the app's message for the code.
  */
-@Composable
-private fun waitlistErrorText(error: AppError): String =
+internal fun waitlistErrorText(error: AppError): ErrorText =
     if ((error as? AppError.Api)?.code == ApiErrorCodes.RATE_LIMITED) {
-        stringResource(Res.string.trip_waitlist_full)
+        ErrorText(Res.string.error_title_not_done, Res.string.trip_waitlist_full)
     } else {
-        error.localizedMessage()
+        error.errorText()
     }
 
 /** "How many people": the label, then − count + on a pill track, bounded 1..[WaitlistPanelState.maxPartySize]. */

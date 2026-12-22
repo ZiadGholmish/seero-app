@@ -58,6 +58,7 @@ import eg.seero.core.designsystem.components.SeeroNeedsConnection
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.StickyActionBar
 import eg.seero.core.designsystem.components.rememberSyncedText
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.platform.rememberPhotoPicker
 import eg.seero.core.designsystem.theme.SeeroAlpha
@@ -65,8 +66,12 @@ import eg.seero.core.designsystem.theme.SeeroBorder
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_back
+import eg.seero.core.localization.generated.resources.error_title_not_done
+import eg.seero.core.localization.generated.resources.error_title_photo
 import eg.seero.core.localization.generated.resources.review_add_photos
 import eg.seero.core.localization.generated.resources.review_already
 import eg.seero.core.localization.generated.resources.review_done
@@ -91,7 +96,6 @@ import eg.seero.core.localization.generated.resources.review_text_placeholder
 import eg.seero.core.localization.generated.resources.review_text_too_long
 import eg.seero.core.localization.generated.resources.review_thanks
 import eg.seero.core.localization.generated.resources.review_title
-import eg.seero.core.localization.localizedMessage
 import eg.seero.feature.reviews.model.ReviewLimits
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -126,6 +130,7 @@ internal fun WriteReviewScreen(
                 onAddPhotos = { picker.pick(state.photoSlotsLeft) },
                 onRemovePhoto = viewModel::removePhoto,
                 onSubmit = viewModel::submit,
+                onDismissProblem = viewModel::dismissProblem,
             ),
     )
 }
@@ -138,6 +143,7 @@ internal class WriteReviewActions(
     val onAddPhotos: () -> Unit = {},
     val onRemovePhoto: (Int) -> Unit = {},
     val onSubmit: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
 )
 
 /** Stateless, for the screenshot tests. */
@@ -264,12 +270,15 @@ private fun Form(
                 color = c.onSecondaryContainer,
             )
         }
+        // A send that did not go through is told in the error sheet (ERR-M1); the review stays as typed.
         state.problem?.let { problem ->
-            Text(
-                text = problem.message(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.onErrorContainer,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }.testTag(REVIEW_PROBLEM_TAG),
+            SeeroErrorSheet(
+                props =
+                    SeeroErrorSheet.Props(
+                        error = problem.errorText(),
+                        onDismiss = actions.onDismissProblem,
+                        testTag = REVIEW_PROBLEM_TAG,
+                    ),
             )
         }
     }
@@ -528,14 +537,14 @@ private fun FieldError(text: String) {
     }
 }
 
-@Composable
-private fun SubmitProblem.message(): String =
+/** The error sheet's words for a send that did not go through, by the refusal's code. */
+internal fun SubmitProblem.errorText(): ErrorText =
     when (this) {
-        SubmitProblem.NotYet -> stringResource(Res.string.review_error_not_yet)
-        SubmitProblem.NotFound -> stringResource(Res.string.review_error_not_found)
-        SubmitProblem.PhotoType -> stringResource(Res.string.review_error_photo_type)
-        SubmitProblem.TooLarge -> stringResource(Res.string.review_error_too_large)
-        is SubmitProblem.Other -> error.localizedMessage()
+        SubmitProblem.NotYet -> ErrorText(Res.string.error_title_not_done, Res.string.review_error_not_yet)
+        SubmitProblem.NotFound -> ErrorText(Res.string.error_title_not_done, Res.string.review_error_not_found)
+        SubmitProblem.PhotoType -> ErrorText(Res.string.error_title_photo, Res.string.review_error_photo_type)
+        SubmitProblem.TooLarge -> ErrorText(Res.string.error_title_photo, Res.string.review_error_too_large)
+        is SubmitProblem.Other -> error.errorText()
     }
 
 /** The text box's height before it grows: room for a few sentences. */

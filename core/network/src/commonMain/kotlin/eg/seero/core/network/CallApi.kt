@@ -177,6 +177,12 @@ internal suspend inline fun <reified T> HttpResponse.toAppResult(): AppResult<T>
                     retryAfterSeconds =
                         envelope.error?.retryAfter?.takeIf { it > 0 }
                             ?: response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.takeIf { it > 0 },
+                    violatedFields =
+                        envelope.error
+                            ?.violations
+                            .orEmpty()
+                            .map { it.field }
+                            .distinct(),
                 ),
             )
     }

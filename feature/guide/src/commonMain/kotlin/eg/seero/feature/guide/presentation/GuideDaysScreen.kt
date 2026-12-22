@@ -29,6 +29,7 @@ import eg.seero.core.designsystem.components.SeeroLoadingView
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.generated.resources.Res
@@ -38,16 +39,15 @@ import eg.seero.core.localization.generated.resources.edit_saving
 import eg.seero.core.localization.generated.resources.guide_days_clear
 import eg.seero.core.localization.generated.resources.guide_days_intro
 import eg.seero.core.localization.generated.resources.guide_days_title
-import eg.seero.core.localization.generated.resources.guide_suspended_title
 import eg.seero.core.localization.isOffline
 import eg.seero.core.localization.isRetryable
 import eg.seero.core.localization.localizedMessage
 import eg.seero.feature.guide.presentation.components.CalendarActions
 import eg.seero.feature.guide.presentation.components.CalendarMonth
 import eg.seero.feature.guide.presentation.components.GuideCalendar
-import eg.seero.feature.guide.presentation.components.GuideErrorLine
 import eg.seero.feature.guide.presentation.components.GuideTopBar
 import eg.seero.feature.guide.presentation.components.daysCountText
+import eg.seero.feature.guide.presentation.components.guideProblemSheet
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -69,6 +69,7 @@ internal fun GuideDaysScreen(
                 onRetry = viewModel::load,
                 onSave = viewModel::save,
                 onClear = viewModel::clear,
+                onDismissProblem = viewModel::dismissProblem,
                 calendar =
                     CalendarActions(
                         onToggle = viewModel::toggle,
@@ -84,6 +85,7 @@ internal class GuideDaysActions(
     val onRetry: () -> Unit = {},
     val onSave: () -> Unit = {},
     val onClear: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
     val calendar: CalendarActions = CalendarActions(),
 )
 
@@ -176,11 +178,7 @@ private fun Days(
                 }
             }
         }
-        when (val problem = state.problem) {
-            null, GuideFormProblem.NotAllowed -> Unit
-            GuideFormProblem.Suspended -> GuideErrorLine(stringResource(Res.string.guide_suspended_title))
-            is GuideFormProblem.Failed -> GuideErrorLine(problem.error.localizedMessage())
-        }
+        guideProblemSheet(state.problem, actions.onDismissProblem)?.let { SeeroErrorSheet(props = it) }
     }
 }
 

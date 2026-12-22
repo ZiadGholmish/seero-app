@@ -128,6 +128,9 @@ internal class GuideDaysViewModel(
         }
     }
 
+    /** The error sheet was closed (ERR-M1). */
+    fun dismissProblem() = _uiState.update { it.copy(problem = null) }
+
     private companion object {
         val CAIRO = TimeZone.of("Africa/Cairo")
     }

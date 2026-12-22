@@ -47,6 +47,7 @@ import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.SeeroSecondaryButton
 import eg.seero.core.designsystem.components.SeeroSkeleton
 import eg.seero.core.designsystem.components.SeeroSkeletonBlock
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.lifecycle.RefreshesOnReturn
 import eg.seero.core.designsystem.theme.SeeroAlpha
@@ -54,9 +55,12 @@ import eg.seero.core.designsystem.theme.SeeroBorder
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
 import eg.seero.core.localization.currentAppLanguage
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
+import eg.seero.core.localization.generated.resources.error_title_not_done
 import eg.seero.core.localization.generated.resources.guide_accept
 import eg.seero.core.localization.generated.resources.guide_accepted_notice
 import eg.seero.core.localization.generated.resources.guide_assignment_answer_by
@@ -250,7 +254,9 @@ internal fun GuideAssignmentsContent(
     actions: AssignmentsActions,
 ) {
     val snackbar = remember { SnackbarHostState() }
-    val message = state.message?.let { messageText(it) }
+    // A refusal is told in the error sheet (ERR-M1), a done thing in the snackbar.
+    val refusal = state.message?.let { refusalText(it) }
+    val message = state.message?.takeIf { refusal == null }?.let { messageText(it) }
     // Cleared once the snackbar has gone (Profile's rule, M3-M0b review #1): clearing it first would cancel it.
     LaunchedEffect(message) {
         if (message != null) {
@@ -262,6 +268,7 @@ internal fun GuideAssignmentsContent(
         }
     }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        refusal?.let { SeeroErrorSheet(props = SeeroErrorSheet.Props(error = it, onDismiss = actions.onMessageShown)) }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             GuideTopBar(stringResource(Res.string.guide_assignments_title), actions.onBack)
             val loadError = state.loadError
@@ -293,17 +300,24 @@ internal fun GuideAssignmentsContent(
 }
 
 @Composable
-private fun messageText(message: AssignmentMessage): String =
+private fun messageText(message: AssignmentMessage): String? =
     when (message) {
         AssignmentMessage.Accepted -> stringResource(Res.string.guide_accepted_notice)
         AssignmentMessage.Declined -> stringResource(Res.string.guide_declined_notice)
         AssignmentMessage.Withdrawn -> stringResource(Res.string.guide_withdrawn_notice)
-        AssignmentMessage.NotAvailable -> stringResource(Res.string.guide_not_available)
-        AssignmentMessage.Expired -> stringResource(Res.string.guide_request_expired)
-        AssignmentMessage.Closed -> stringResource(Res.string.guide_request_closed)
-        AssignmentMessage.DepartureClosed -> stringResource(Res.string.guide_departure_closed)
-        AssignmentMessage.TooLate -> stringResource(Res.string.guide_withdraw_closed)
-        is AssignmentMessage.Failed -> message.error.localizedMessage()
+        else -> null
+    }
+
+/** What the error sheet says for a refused answer (ERR-M1), or null for a done one. */
+internal fun refusalText(message: AssignmentMessage): ErrorText? =
+    when (message) {
+        AssignmentMessage.Accepted, AssignmentMessage.Declined, AssignmentMessage.Withdrawn -> null
+        AssignmentMessage.NotAvailable -> ErrorText(Res.string.error_title_not_done, Res.string.guide_not_available)
+        AssignmentMessage.Expired -> ErrorText(Res.string.error_title_not_done, Res.string.guide_request_expired)
+        AssignmentMessage.Closed -> ErrorText(Res.string.error_title_not_done, Res.string.guide_request_closed)
+        AssignmentMessage.DepartureClosed -> ErrorText(Res.string.error_title_not_done, Res.string.guide_departure_closed)
+        AssignmentMessage.TooLate -> ErrorText(Res.string.error_title_not_done, Res.string.guide_withdraw_closed)
+        is AssignmentMessage.Failed -> message.error.errorText()
     }
 
 /** The three groups, each under its overline; a group with nothing in it is left out. */

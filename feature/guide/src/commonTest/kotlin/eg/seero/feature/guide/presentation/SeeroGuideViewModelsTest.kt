@@ -93,14 +93,215 @@ class SeeroGuideViewModelsTest {
         assertFalse(form.toRequest().toString().contains(SAMPLE_IBAN))
     }
 
+    /** ERR-M1: the server's own rules (seero-be `PayoutDetails`), so a value it would refuse is marked on the phone. */
     @Test
-    fun `an IBAN that is not EG and 27 digits is refused on the phone - InstaPay only needs a value`() {
+    fun `the payout details are checked by the server's rules - an IBAN's check digits and InstaPay's format`() {
         assertTrue(PayoutForm(PayoutMethod.IBAN, "Menna", "EG12").detailsInvalid)
         assertTrue(PayoutForm(PayoutMethod.IBAN, "Menna", "DE89370400440532013000").detailsInvalid)
         assertFalse(PayoutForm(PayoutMethod.IBAN, "Menna", SAMPLE_IBAN.lowercase()).detailsInvalid)
+        assertFalse(PayoutForm(PayoutMethod.IBAN, "Menna", "EG38-0019-0005 0000 0000 2631 80002").detailsInvalid)
+        // EG and 27 digits, but one digit typed wrong: the check digits do not hold.
+        assertTrue(PayoutForm(PayoutMethod.IBAN, "Menna", "EG380019000500000000263180003").detailsInvalid)
         assertFalse(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "menna@instapay").detailsInvalid)
+        assertFalse(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "Menna.H@InstaPay").detailsInvalid)
+        assertFalse(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "010 1234 5678").detailsInvalid)
+        assertFalse(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "٠١٠١٢٣٤٥٦٧٨").detailsInvalid)
+        assertTrue(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "menna").detailsInvalid)
+        assertTrue(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "menna@gmail.com").detailsInvalid)
+        assertTrue(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "0191234567").detailsInvalid)
         assertTrue(PayoutForm(PayoutMethod.INSTAPAY, "Menna", "  ").detailsInvalid)
+        // Arabic-Indic digits are sent as Western ones, the only ones the server reads.
+        assertEquals("01012345678", PayoutForm(PayoutMethod.INSTAPAY, "Menna", " ٠١٠١٢٣٤٥٦٧٨ ").toRequest().details)
     }
+
+    @Test
+    fun `a send with fields to fix names them in the sheet - in the form's order`() =
+        runViewModelTest {
+            val vm = applyViewModel()
+            advanceUntilIdle()
+
+            vm.submit()
+
+            assertEquals(
+                ApplyProblem.Invalid(
+                    listOf(ApplyField.Years, ApplyField.Experience, ApplyField.Regions, ApplyField.Holder, ApplyField.Details),
+                ),
+                vm.uiState.value.problem,
+            )
+            vm.dismissProblem()
+            assertNull(vm.uiState.value.problem)
+            assertTrue(vm.uiState.value.detailsInvalid, "closing the sheet keeps the fields marked")
+        }
+
+    /** The dev incident (2026-12-22): VALIDATION_FAILED with no `violations` is the payout details, named and marked. */
+    @Test
+    fun `a validation refusal naming no field marks the payout details until they change`() =
+        runViewModelTest {
+            val vm =
+                applyViewModel(
+                    FakeSeeroGuideRepository(submit = { AppResult.Failure(apiError(ApiErrorCodes.VALIDATION_FAILED, status = 400)) }),
+                )
+            advanceUntilIdle()
+            vm.fill()
+
+            vm.submit()
+            advanceUntilIdle()
+
+            assertEquals(ApplyProblem.Invalid(listOf(ApplyField.Details)), vm.uiState.value.problem)
+            assertTrue(vm.uiState.value.detailsInvalid)
+            assertFalse(vm.uiState.value.holderInvalid)
+
+            vm.dismissProblem()
+            vm.setHolder("Menna H.")
+            assertTrue(vm.uiState.value.detailsInvalid, "another field's edit leaves the refusal")
+            vm.setDetails(SAMPLE_IBAN)
+            assertFalse(vm.uiState.value.detailsInvalid)
+        }
+
+    @Test
+    fun `a validation refusal with violations marks the fields it names`() =
+        runViewModelTest {
+            val error =
+                AppError.Api(
+                    code = ApiErrorCodes.VALIDATION_FAILED,
+                    message = null,
+                    httpStatus = 400,
+                    violatedFields = listOf("regions[1]", "payout.holderName"),
+                )
+            val vm = applyViewModel(FakeSeeroGuideRepository(submit = { AppResult.Failure(error) }))
+            advanceUntilIdle()
+            vm.fill()
+
+            vm.submit()
+            advanceUntilIdle()
+
+            assertEquals(ApplyProblem.Invalid(listOf(ApplyField.Regions, ApplyField.Holder)), vm.uiState.value.problem)
+            assertTrue(vm.uiState.value.regionsInvalid)
+            assertTrue(vm.uiState.value.holderInvalid)
+            assertFalse(vm.uiState.value.detailsInvalid)
+        }
+
+    @Test
+    fun `a validation refusal naming only fields the form has not is shown as it is - no field blamed`() =
+        runViewModelTest {
+            val error = AppError.Api(ApiErrorCodes.VALIDATION_FAILED, null, 400, violatedFields = listOf("languages"))
+            val vm = applyViewModel(FakeSeeroGuideRepository(submit = { AppResult.Failure(error) }))
+            advanceUntilIdle()
+            vm.fill()
+
+            vm.submit()
+            advanceUntilIdle()
+
+            assertEquals(ApplyProblem.Failed(error), vm.uiState.value.problem)
+            assertFalse(vm.uiState.value.detailsInvalid)
+        }
+
+    @Test
+    fun `payout page - a validation refusal names the details - another error is shown as it is`() =
+        runViewModelTest {
+            var answer: AppResult<eg.seero.feature.guide.model.GuidePayoutDto> =
+                AppResult.Failure(
+                    apiError(ApiErrorCodes.VALIDATION_FAILED, status = 400),
+                )
+            val vm = GuidePayoutViewModel(FakeSeeroGuideRepository(setPayout = { answer }))
+            advanceUntilIdle()
+            vm.setHolder("Menna Hassan")
+            vm.setDetails(SAMPLE_IBAN)
+
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(listOf(PayoutField.Details), vm.uiState.value.invalid)
+            assertTrue(vm.uiState.value.detailsInvalid)
+
+            vm.dismissProblem()
+            vm.setDetails(SAMPLE_IBAN)
+            answer = AppResult.Failure(AppError.Network)
+            vm.save()
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.invalid)
+            assertEquals(AppError.Network, vm.uiState.value.failure)
+            vm.dismissProblem()
+            assertNull(vm.uiState.value.failure)
+        }
+
+    @Test
+    fun `a validation refusal with a reason and no violations is shown as it is - the payout details are not blamed`() =
+        runViewModelTest {
+            // The server's mapping of an unexpected 4xx or a 413: VALIDATION_FAILED with a reason, not a payout rule.
+            val error = apiError(ApiErrorCodes.VALIDATION_FAILED, reason = TOO_LARGE_REASON, status = 413)
+            val vm = applyViewModel(FakeSeeroGuideRepository(submit = { AppResult.Failure(error) }))
+            advanceUntilIdle()
+            vm.fill()
+
+            vm.submit()
+            advanceUntilIdle()
+
+            assertEquals(ApplyProblem.Failed(error), vm.uiState.value.problem)
+            assertFalse(vm.uiState.value.detailsInvalid)
+        }
+
+    @Test
+    fun `payout page - a refusal with a reason or naming only paths it has no field for is shown as it is`() =
+        runViewModelTest {
+            val withReason = apiError(ApiErrorCodes.VALIDATION_FAILED, reason = TOO_LARGE_REASON, status = 413)
+            val unknownPath = AppError.Api(ApiErrorCodes.VALIDATION_FAILED, null, 400, violatedFields = listOf("currency"))
+            var answer: AppResult<eg.seero.feature.guide.model.GuidePayoutDto> = AppResult.Failure(withReason)
+            val vm = GuidePayoutViewModel(FakeSeeroGuideRepository(setPayout = { answer }))
+            advanceUntilIdle()
+            vm.setHolder("Menna Hassan")
+            vm.setDetails(SAMPLE_IBAN)
+
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(withReason, vm.uiState.value.failure)
+            assertNull(vm.uiState.value.invalid)
+            assertFalse(vm.uiState.value.detailsInvalid)
+
+            vm.dismissProblem()
+            answer = AppResult.Failure(unknownPath)
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(unknownPath, vm.uiState.value.failure)
+            assertNull(vm.uiState.value.invalid)
+            assertFalse(vm.uiState.value.detailsInvalid)
+        }
+
+    @Test
+    fun `payout page - a refusal naming its fields marks those`() =
+        runViewModelTest {
+            val error = AppError.Api(ApiErrorCodes.VALIDATION_FAILED, null, 400, violatedFields = listOf("holderName", "payout.details"))
+            val vm = GuidePayoutViewModel(FakeSeeroGuideRepository(setPayout = { AppResult.Failure(error) }))
+            advanceUntilIdle()
+            vm.setHolder("Menna Hassan")
+            vm.setDetails(SAMPLE_IBAN)
+
+            vm.save()
+            advanceUntilIdle()
+
+            assertEquals(listOf(PayoutField.Holder, PayoutField.Details), vm.uiState.value.invalid)
+            assertNull(vm.uiState.value.failure)
+        }
+
+    @Test
+    fun `Arabic-Indic digits in an IBAN are sent as Western digits`() =
+        runViewModelTest {
+            var sent: eg.seero.feature.guide.model.GuidePayoutRequest? = null
+            val vm =
+                GuidePayoutViewModel(
+                    FakeSeeroGuideRepository(setPayout = { request ->
+                        sent = request
+                        AppResult.Failure(AppError.Network)
+                    }),
+                )
+            advanceUntilIdle()
+            vm.setHolder("Menna Hassan")
+            vm.setDetails(SAMPLE_IBAN.map { if (it in '0'..'9') '٠' + (it - '0') else it }.joinToString(""))
+
+            vm.save()
+            advanceUntilIdle()
+
+            assertEquals(SAMPLE_IBAN, sent?.details)
+        }
 
     @Test
     fun `a waiting application fills the form - never the payout details`() =
@@ -261,3 +462,6 @@ class SeeroGuideViewModelsTest {
             assertIs<AppError.Api>(refused.uiState.value.loadError)
         }
 }
+
+/** Any reason the server puts on a VALIDATION_FAILED it maps from another failure (a 413, an unexpected 4xx). */
+private const val TOO_LARGE_REASON = "PAYLOAD_TOO_LARGE"

@@ -463,6 +463,20 @@
     <string name="error_rate_limited">محاولات كتير. استنى دقيقة وجرّب تاني.</string>
     <string name="error_payment_declined">الدفع متمش. جرّب تاني أو ادفع بطريقة تانية.</string>
     <string name="error_hold_blocked">الحجز واقف لفترة على حسابك وعلى الجهاز ده. لسه تقدر تسجّل في قائمة الانتظار.</string>
+    <!-- ERR-M1: the error sheet (SeeroErrorSheet): its title by error code, the one button, and the line above a list of fields to fix. -->
+    <string name="error_sheet_ok">تمام</string>
+    <string name="error_sheet_fix_these">صلّح دول وجرّب تاني:</string>
+    <string name="error_title_generic">حصلت مشكلة</string>
+    <string name="error_title_timeout">الموضوع أخد وقت طويل</string>
+    <string name="error_title_validation">راجع بياناتك</string>
+    <string name="error_title_booking">الحجز متمش</string>
+    <string name="error_title_payment">الدفع متمش</string>
+    <string name="error_title_rate_limited">محاولات كتير</string>
+    <string name="error_title_signed_out">خرجت من حسابك</string>
+    <string name="error_title_update">حدّث سيرو</string>
+    <string name="error_title_not_done">العملية متمتش</string>
+    <string name="error_title_photo">الصورة متضافتش</string>
+    <string name="error_title_sign_in">مقدرناش ندخّلك</string>
     <!-- Screen-reader state of a button whose action is in flight. -->
     <string name="a11y_busy">جاري التحميل</string>
     <string name="action_retry">حاول مرة أخرى</string>
@@ -1520,10 +1534,10 @@
     <string name="guide_payout_holder_invalid">اكتب الاسم اللي على الحساب، لحد %1$d حرف.</string>
     <string name="guide_payout_iban">رقم الـ IBAN</string>
     <string name="guide_payout_iban_help">EG و27 رقم، زي ما هو في ورق البنك</string>
-    <string name="guide_payout_iban_invalid">الـ IBAN المصري بيبدأ بـ EG وبعده 27 رقم.</string>
+    <string name="guide_payout_iban_invalid">الـ IBAN المصري بيبدأ بـ EG وبعده 27 رقم. راجع كل رقم على ورق البنك.</string>
     <string name="guide_payout_instapay">عنوان إنستاباي أو الموبايل</string>
     <string name="guide_payout_instapay_help">name@instapay، أو رقم الموبايل المربوط بيه</string>
-    <string name="guide_payout_instapay_invalid">اكتب عنوان إنستاباي أو رقم الموبايل.</string>
+    <string name="guide_payout_instapay_invalid">اكتب عنوان إنستاباي (name@instapay) أو رقم الموبايل المربوط بيه، 11 رقم.</string>
     <string name="guide_payout_secure">بتتحفظ متشفّرة. سيرو بتعرض آخر كام حرف بس.</string>
     <string name="guide_apply_send">ابعت الطلب</string>
     <string name="guide_apply_update">عدّل الطلب</string>

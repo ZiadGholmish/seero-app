@@ -62,6 +62,7 @@ import eg.seero.core.designsystem.components.SeeroSkeleton
 import eg.seero.core.designsystem.components.SeeroSkeletonBlock
 import eg.seero.core.designsystem.components.SeeroSkeletonLine
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.lifecycle.RefreshesOnReturn
@@ -71,9 +72,12 @@ import eg.seero.core.designsystem.theme.SeeroBorder
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
 import eg.seero.core.localization.generated.resources.action_share
+import eg.seero.core.localization.generated.resources.error_title_photo
 import eg.seero.core.localization.generated.resources.guide_applied_notice
 import eg.seero.core.localization.generated.resources.guide_assignments_entry_sub
 import eg.seero.core.localization.generated.resources.guide_assignments_title
@@ -264,7 +268,9 @@ internal fun GuideContent(
     actions: GuideActions,
 ) {
     val snackbar = remember { SnackbarHostState() }
-    val message = state.message?.let { messageText(it) }
+    // A failure is told in the error sheet (ERR-M1), a done thing in the snackbar.
+    val failure = state.message?.let { failureText(it) }
+    val message = state.message?.takeIf { failure == null }?.let { messageText(it) }
     // The flag is cleared once the snackbar has gone (Profile's rule, M3-M0b review #1): clearing it first would cancel it.
     LaunchedEffect(message) {
         if (message != null) {
@@ -276,6 +282,7 @@ internal fun GuideContent(
         }
     }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        failure?.let { SeeroErrorSheet(props = SeeroErrorSheet.Props(error = it, onDismiss = actions.onMessageShown)) }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             GuideTopBar(stringResource(Res.string.guide_title), actions.onBack)
             val loadError = state.loadError
@@ -328,8 +335,17 @@ internal fun GuideContent(
     }
 }
 
+/** What the error sheet says for a failure (ERR-M1), or null for a done thing. */
+internal fun failureText(message: GuideMessage): ErrorText? =
+    when (message) {
+        GuideMessage.PhotoUnreadable -> ErrorText(Res.string.error_title_photo, Res.string.guide_photo_unreadable)
+        GuideMessage.PhotoTooBig -> ErrorText(Res.string.error_title_photo, Res.string.guide_photo_too_big)
+        is GuideMessage.Failed -> message.error.errorText()
+        else -> null
+    }
+
 @Composable
-private fun messageText(message: GuideMessage): String =
+private fun messageText(message: GuideMessage): String? =
     when (message) {
         GuideMessage.Created -> stringResource(Res.string.guide_created_notice)
         GuideMessage.Saved -> stringResource(Res.string.profile_saved)
@@ -337,9 +353,7 @@ private fun messageText(message: GuideMessage): String =
         GuideMessage.Applied -> stringResource(Res.string.guide_applied_notice)
         GuideMessage.Rotated -> stringResource(Res.string.guide_rotated_notice)
         GuideMessage.Copied -> stringResource(Res.string.guide_code_copied)
-        GuideMessage.PhotoUnreadable -> stringResource(Res.string.guide_photo_unreadable)
-        GuideMessage.PhotoTooBig -> stringResource(Res.string.guide_photo_too_big)
-        is GuideMessage.Failed -> message.error.localizedMessage()
+        GuideMessage.PhotoUnreadable, GuideMessage.PhotoTooBig, is GuideMessage.Failed -> null
     }
 
 /** No profile yet: what being a guide means here (PLAN MG Q1–Q7, in a guide's words), above "Create guide profile". */

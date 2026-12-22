@@ -22,9 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -42,12 +47,17 @@ import eg.seero.core.designsystem.components.SeeroPillButton
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.SeeroSecondaryButton
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
+import eg.seero.core.localization.generated.resources.error_title_validation
+import eg.seero.core.localization.generated.resources.error_validation
 import eg.seero.core.localization.generated.resources.guide_apply_applied_body
 import eg.seero.core.localization.generated.resources.guide_apply_approved_body
 import eg.seero.core.localization.generated.resources.guide_apply_approved_meanwhile
@@ -92,9 +102,12 @@ import eg.seero.feature.guide.presentation.components.GuideSuspendedView
 import eg.seero.feature.guide.presentation.components.GuideTopBar
 import eg.seero.feature.guide.presentation.components.PayoutFields
 import eg.seero.feature.guide.presentation.components.PayoutFieldsActions
+import eg.seero.feature.guide.presentation.components.PayoutFieldsFocus
 import eg.seero.feature.guide.presentation.components.PayoutFieldsState
 import eg.seero.feature.guide.presentation.components.cairoDate
 import eg.seero.feature.guide.presentation.components.languageName
+import eg.seero.feature.guide.presentation.components.payoutDetailsFix
+import eg.seero.feature.guide.presentation.components.payoutHolderFix
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -131,6 +144,7 @@ internal fun GuideApplyScreen(
                 payout = PayoutFieldsActions(viewModel::setMethod, viewModel::setHolder, viewModel::setDetails),
                 onSubmit = viewModel::submit,
                 onPayout = onPayout,
+                onDismissProblem = viewModel::dismissProblem,
             ),
     )
 }
@@ -146,7 +160,25 @@ internal class GuideApplyActions(
     val payout: PayoutFieldsActions = PayoutFieldsActions(),
     val onSubmit: () -> Unit = {},
     val onPayout: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
 )
+
+/** Where each field takes the focus: the error sheet's first field gets it once the sheet is closed (ERR-M1). */
+private class ApplyFocus {
+    val years = FocusRequester()
+    val experience = FocusRequester()
+    val region = FocusRequester()
+    val payout = PayoutFieldsFocus()
+
+    fun of(field: ApplyField): FocusRequester =
+        when (field) {
+            ApplyField.Years -> years
+            ApplyField.Experience -> experience
+            ApplyField.Regions -> region
+            ApplyField.Holder -> payout.holder
+            ApplyField.Details -> payout.details
+        }
+}
 
 /** Stateless, for the screenshot tests. */
 @Composable
@@ -154,6 +186,17 @@ internal fun GuideApplyContent(
     state: GuideApplyUiState,
     actions: GuideApplyActions,
 ) {
+    val focus = remember { ApplyFocus() }
+    // The field to move to once the sheet has gone: a focus asked for while the sheet's window is up would not land.
+    var focusAfter by remember { mutableStateOf<ApplyField?>(null) }
+    val formShown = !state.loading && !state.approved && state.loadError == null && !state.suspended
+    LaunchedEffect(focusAfter, state.problem, formShown) {
+        val field = focusAfter ?: return@LaunchedEffect
+        if (state.problem != null) return@LaunchedEffect
+        // A focused field scrolls itself into view, above the keyboard and the sticky Send.
+        if (formShown) focus.of(field).requestFocus()
+        focusAfter = null
+    }
     Column(
         modifier =
             Modifier
@@ -162,6 +205,15 @@ internal fun GuideApplyContent(
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .imePadding(),
     ) {
+        applyProblemSheet(state, actions.onDismissProblem)?.let { props ->
+            SeeroErrorSheet(
+                props =
+                    props.copy(onDismiss = {
+                        focusAfter = (state.problem as? ApplyProblem.Invalid)?.fields?.firstOrNull()
+                        actions.onDismissProblem()
+                    }),
+            )
+        }
         GuideTopBar(stringResource(if (state.approved) Res.string.guide_seero_title else Res.string.guide_apply_title), actions.onBack)
         val loadError = state.loadError
         when {
@@ -177,10 +229,62 @@ internal fun GuideApplyContent(
                     )
                 }
             state.approved -> state.application?.let { Approved(state, it, actions, Modifier.weight(1f)) }
-            else -> FormAndSend(state, actions)
+            else -> FormAndSend(state, actions, focus)
         }
     }
 }
+
+/**
+ * What the error sheet says for [GuideApplyUiState.problem] (ERR-M1), or null with none: the fields to fix by their
+ * labels and the format each one takes (the payout details by the method chosen), or the refusal's own words.
+ */
+@Composable
+internal fun applyProblemSheet(
+    state: GuideApplyUiState,
+    onDismiss: () -> Unit,
+): SeeroErrorSheet.Props? =
+    when (val problem = state.problem) {
+        null -> null
+        ApplyProblem.ApprovedMeanwhile ->
+            SeeroErrorSheet.Props(
+                error = ErrorText(Res.string.guide_apply_approved_title, Res.string.guide_apply_approved_meanwhile),
+                onDismiss = onDismiss,
+                // Good news (staff approved it meanwhile), not a fault: the check, not the red disc.
+                tone = SeeroErrorSheet.Tone.Good,
+            )
+        is ApplyProblem.Invalid ->
+            SeeroErrorSheet.Props(
+                error = ErrorText(Res.string.error_title_validation, Res.string.error_validation),
+                onDismiss = onDismiss,
+                fixes = problem.fields.map { applyFix(it, state.payout.method) },
+            )
+        is ApplyProblem.Failed -> SeeroErrorSheet.Props(error = problem.error.errorText(), onDismiss = onDismiss)
+    }
+
+@Composable
+private fun applyFix(
+    field: ApplyField,
+    method: String,
+): SeeroErrorSheet.Fix =
+    when (field) {
+        ApplyField.Years ->
+            SeeroErrorSheet.Fix(
+                stringResource(Res.string.guide_apply_years),
+                stringResource(Res.string.guide_apply_years_invalid, ApplicationLimits.MAX_YEARS),
+            )
+        ApplyField.Experience ->
+            SeeroErrorSheet.Fix(
+                stringResource(Res.string.guide_apply_experience),
+                stringResource(Res.string.guide_apply_experience_invalid, ApplicationLimits.MAX_EXPERIENCE),
+            )
+        ApplyField.Regions ->
+            SeeroErrorSheet.Fix(
+                stringResource(Res.string.guide_apply_regions),
+                stringResource(Res.string.guide_apply_regions_invalid, ApplicationLimits.MAX_REGIONS, ApplicationLimits.MAX_REGION),
+            )
+        ApplyField.Holder -> payoutHolderFix()
+        ApplyField.Details -> payoutDetailsFix(method)
+    }
 
 /** Approved: the badge, what was sent, and the payout details' page; nothing else changes now. */
 @Composable
@@ -198,7 +302,6 @@ private fun Approved(
                 .padding(start = SeeroSpacing.gutter, end = SeeroSpacing.gutter, top = SeeroSpacing.xs, bottom = SeeroSpacing.xl),
         verticalArrangement = Arrangement.spacedBy(SeeroSpacing.lg),
     ) {
-        if (state.problem == ApplyProblem.ApprovedMeanwhile) GuideErrorLine(stringResource(Res.string.guide_apply_approved_meanwhile))
         StatusCard(application)
         Text(
             text = stringResource(Res.string.guide_apply_years_value, application.experienceYears),
@@ -285,8 +388,9 @@ private fun CardBody(text: String) {
 private fun ColumnScope.FormAndSend(
     state: GuideApplyUiState,
     actions: GuideApplyActions,
+    focus: ApplyFocus,
 ) {
-    Form(state, actions, Modifier.weight(1f))
+    Form(state, actions, focus, Modifier.weight(1f))
     StickyActionBar {
         val label =
             when {
@@ -308,6 +412,7 @@ private fun ColumnScope.FormAndSend(
 private fun Form(
     state: GuideApplyUiState,
     actions: GuideApplyActions,
+    focus: ApplyFocus,
     modifier: Modifier = Modifier,
 ) {
     val enabled = !state.saving
@@ -326,6 +431,7 @@ private fun Form(
                 color = SeeroTheme.colors.onSurfaceSecondary,
             )
         SeeroFormField(
+            modifier = Modifier.focusRequester(focus.years),
             props =
                 SeeroFormField.Props(
                     label = stringResource(Res.string.guide_apply_years),
@@ -347,6 +453,7 @@ private fun Form(
                 ),
         )
         SeeroFormField(
+            modifier = Modifier.focusRequester(focus.experience),
             props =
                 SeeroFormField.Props(
                     label = stringResource(Res.string.guide_apply_experience),
@@ -367,7 +474,7 @@ private fun Form(
                     testTag = APPLY_EXPERIENCE_TAG,
                 ),
         )
-        Regions(state, actions, enabled)
+        Regions(state, actions, enabled, focus.region)
         if (state.languages.isNotEmpty()) {
             Summary(Res.string.guide_apply_languages, state.languages.map { languageName(it) }.joinToString(LIST_SEPARATOR))
         }
@@ -383,12 +490,8 @@ private fun Form(
         PayoutFields(
             state = PayoutFieldsState(state.payout, state.holderInvalid, state.detailsInvalid, enabled),
             actions = actions.payout,
+            focus = focus.payout,
         )
-        when (val problem = state.problem) {
-            null -> Unit
-            ApplyProblem.ApprovedMeanwhile -> GuideErrorLine(stringResource(Res.string.guide_apply_approved_meanwhile))
-            is ApplyProblem.Failed -> GuideErrorLine(problem.error.localizedMessage())
-        }
     }
 }
 
@@ -399,6 +502,7 @@ private fun Regions(
     state: GuideApplyUiState,
     actions: GuideApplyActions,
     enabled: Boolean,
+    focus: FocusRequester,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SeeroSpacing.sm)) {
         Text(
@@ -426,6 +530,7 @@ private fun Regions(
         Row(horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 SeeroFormField(
+                    modifier = Modifier.focusRequester(focus),
                     props =
                         SeeroFormField.Props(
                             label = stringResource(Res.string.guide_apply_region_field),

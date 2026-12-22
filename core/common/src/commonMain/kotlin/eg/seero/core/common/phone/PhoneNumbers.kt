@@ -83,6 +83,12 @@ object PhoneNumbers {
             else -> MobileProblem.WrongStart
         }
 
+    /**
+     * [typed] with Arabic-Indic (٠–٩) and Eastern Arabic-Indic (۰–۹) digits as Western ones and nothing else changed:
+     * an Arabic keyboard types those, and the server reads only Western digits (a year count, an IBAN).
+     */
+    fun westernDigits(typed: String): String = typed.map(::westernDigit).joinToString("")
+
     private fun westernDigit(c: Char): Char =
         when (c) {
             in ARABIC_INDIC_ZERO..(ARABIC_INDIC_ZERO + DIGITS - 1) -> '0' + (c - ARABIC_INDIC_ZERO)

@@ -214,6 +214,9 @@ internal class GuideFormViewModel(
         }
     }
 
+    /** The error sheet was closed (ERR-M1). */
+    fun dismissProblem() = _uiState.update { it.copy(problem = null) }
+
     private fun AppError.toProblem(): GuideFormProblem =
         when {
             isGuideSuspended -> GuideFormProblem.Suspended

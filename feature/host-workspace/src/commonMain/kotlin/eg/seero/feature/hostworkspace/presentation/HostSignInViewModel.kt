@@ -81,6 +81,9 @@ internal class HostSignInViewModel(
 
     fun onConfirmPassword(value: String) = _uiState.update { it.copy(confirmPassword = value, problem = null, error = null) }
 
+    /** The error sheet was closed (ERR-M1). */
+    fun dismissProblem() = _uiState.update { it.copy(problem = null, error = null) }
+
     fun signIn() {
         val state = _uiState.value
         if (state.busy) return

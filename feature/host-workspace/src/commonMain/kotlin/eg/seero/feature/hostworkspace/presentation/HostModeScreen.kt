@@ -150,6 +150,7 @@ internal fun HostModeScreen(
                             onConfirmPassword = signIn::onConfirmPassword,
                             onChangePassword = signIn::changePassword,
                             onOtherAccount = signIn::backToCredentials,
+                            onDismissProblem = signIn::dismissProblem,
                         ),
                 )
             }

@@ -648,6 +648,9 @@ internal class HoldViewModel(
 
     // ---- Checkout (M3-M1) ----
 
+    /** The error sheet for a payment that did not start was closed (ERR-M1); the form stays to pay again. */
+    fun dismissPaymentError() = _uiState.update { it.copy(paymentError = null) }
+
     fun selectMethod(method: PaymentMethod) {
         if (_uiState.value.payment != PaymentStep.Choosing || method !in _uiState.value.methods) return
         _uiState.update { it.copy(method = method, paymentError = null) }

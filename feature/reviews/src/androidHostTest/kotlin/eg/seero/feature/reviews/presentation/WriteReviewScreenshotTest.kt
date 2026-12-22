@@ -18,6 +18,7 @@ import eg.seero.core.designsystem.components.SEERO_LOTTIE_READY_TAG
 import eg.seero.core.designsystem.theme.SeeroLocale
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.ProvideAppLanguage
+import eg.seero.core.testing.captureFullScreen
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.feature.reviews.data.FakeWriteReviewRepository
 import org.junit.Rule
@@ -188,7 +189,12 @@ class WriteReviewScreenshotTest {
             // The check's file is read off the main thread: idle alone would shoot its empty box.
             compose.waitUntil(WAIT_MS) { compose.onAllNodesWithTag(SEERO_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }
         }
-        compose.captureScreenshot("${prefix}_${language.tag}")
+        // A refused send opens the error sheet (ERR-M1), a second window: the whole screen shows it over the form.
+        if (state.problem != null) {
+            compose.captureFullScreen("${prefix}_${language.tag}")
+        } else {
+            compose.captureScreenshot("${prefix}_${language.tag}")
+        }
     }
 
     @Composable

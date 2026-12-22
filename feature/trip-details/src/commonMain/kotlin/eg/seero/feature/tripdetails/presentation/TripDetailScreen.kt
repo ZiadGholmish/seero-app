@@ -147,6 +147,7 @@ internal fun TripDetailScreen(
                 onDecrease = viewModel::decreaseWaitlistParty,
                 onIncrease = viewModel::increaseWaitlistParty,
                 onJoin = viewModel::joinWaitlist,
+                onDismissError = viewModel::dismissWaitlistError,
             )
         }
     // The hero's heart (MP-M1): a guest's tap opens the sign-in sheet.

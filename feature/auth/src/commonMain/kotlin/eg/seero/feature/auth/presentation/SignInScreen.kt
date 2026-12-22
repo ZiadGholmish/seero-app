@@ -72,7 +72,7 @@ internal fun SignInScreen(
     SignInContent(
         state = state,
         providers = providerSignIn.providers,
-        actions = SignInActions(onClose = onClose, onProvider = viewModel::start),
+        actions = SignInActions(onClose = onClose, onProvider = viewModel::start, onDismissError = viewModel::dismissError),
     )
 }
 
@@ -95,6 +95,7 @@ internal fun RunsProviderRequest(
 internal class SignInActions(
     val onClose: () -> Unit = {},
     val onProvider: (AuthProvider) -> Unit = {},
+    val onDismissError: () -> Unit = {},
 )
 
 /** Stateless, for the screenshot tests. */
@@ -144,7 +145,7 @@ internal fun SignInContent(
             color = SeeroTheme.colors.onSurfaceSecondary,
         )
         Spacer(Modifier.height(SeeroSpacing.xl))
-        SignInButtonsContent(state = state, providers = providers, onProvider = actions.onProvider)
+        SignInButtonsContent(state = state, providers = providers, onProvider = actions.onProvider, onDismissError = actions.onDismissError)
         Text(
             text = stringResource(Res.string.auth_privacy_note),
             style = MaterialTheme.typography.bodySmall,

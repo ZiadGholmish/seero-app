@@ -15,6 +15,7 @@ import eg.seero.core.designsystem.theme.SeeroLocale
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.localization.ProvideAppLanguage
+import eg.seero.core.testing.captureFullScreen
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.feature.guide.model.GuideProfileDto
 import eg.seero.feature.guide.presentation.components.CalendarActions
@@ -122,7 +123,24 @@ class GuideScreenshotTest {
     @Test
     fun formErrorsEnglish() = form("guide_form_errors", AppLanguage.ENGLISH, errors("Menna"))
 
-    private fun errors(name: String) = GuideFormUiState(name = name, phone = "0101", checked = true, problem = GuideFormProblem.NotAllowed)
+    /** The fields' own marks; a refused save is the error sheet's (ERR-M1), shot on its own below. */
+    private fun errors(name: String) = GuideFormUiState(name = name, phone = "0101", checked = true)
+
+    /** A host's sign-in tried to become a guide: the error sheet over the form. */
+    @Test
+    fun formNotAllowedArabic() = form("guide_form_not_allowed", AppLanguage.ARABIC, notAllowed("منة"), full = true)
+
+    @Test
+    fun formNotAllowedEnglish() = form("guide_form_not_allowed", AppLanguage.ENGLISH, notAllowed("Menna"), full = true)
+
+    private fun notAllowed(name: String) =
+        GuideFormUiState(
+            name = name,
+            phone = "01012345678",
+            city = "Cairo",
+            languages = listOf("ar"),
+            problem = GuideFormProblem.NotAllowed,
+        )
 
     @Test
     fun formLoadingEnglish() = form("guide_form_loading", AppLanguage.ENGLISH, GuideFormUiState(loading = true))
@@ -299,9 +317,11 @@ class GuideScreenshotTest {
         prefix: String,
         language: AppLanguage,
         state: GuideFormUiState,
+        full: Boolean = false,
     ) {
         compose.setContent { Themed(language) { GuideFormContent(state, GuideFormActions()) } }
-        compose.captureScreenshot("${prefix}_${language.tag}")
+        // The error sheet is a second window, which only the whole screen shows.
+        if (full) compose.captureFullScreen("${prefix}_${language.tag}") else compose.captureScreenshot("${prefix}_${language.tag}")
     }
 
     private fun days(
@@ -311,7 +331,14 @@ class GuideScreenshotTest {
         theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
     ) {
         compose.setContent { Themed(language, theme) { GuideDaysContent(state, GuideDaysActions()) } }
-        compose.captureScreenshot("${prefix}_${language.tag}")
+        // A refused save opens the error sheet (ERR-M1), a second window: the whole screen shows it.
+        if (state.problem !=
+            null
+        ) {
+            compose.captureFullScreen("${prefix}_${language.tag}")
+        } else {
+            compose.captureScreenshot("${prefix}_${language.tag}")
+        }
     }
 
     @Composable

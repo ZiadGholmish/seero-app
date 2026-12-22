@@ -584,6 +584,9 @@ internal class BookingViewModel(
         ) : StoredHoldCheck
     }
 
+    /** The error sheet for a refused hold was closed (ERR-M1); the dates were already read again where stale. */
+    fun dismissHoldError() = _uiState.update { it.copy(holdError = null) }
+
     /** The screen has moved on to the held seats; going back here must not navigate again. */
     fun onHeldHandled() = _uiState.update { it.copy(held = null, heldAlready = false) }
 

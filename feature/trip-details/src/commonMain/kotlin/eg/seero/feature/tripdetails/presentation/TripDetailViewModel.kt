@@ -431,6 +431,11 @@ internal class TripDetailViewModel(
         updateForm { it.copy(email = email, error = null) }
     }
 
+    /** The error sheet was closed (ERR-M1): the form stays as typed. */
+    fun dismissWaitlistError() {
+        updateForm { it.copy(error = null) }
+    }
+
     fun increaseWaitlistParty() {
         val max = _uiState.value.maxPartySize
         updateForm { it.copy(partySize = (it.partySize + 1).coerceAtMost(max), error = null) }

@@ -2,31 +2,26 @@ package eg.seero.feature.auth.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.seero.core.common.result.AppError
 import eg.seero.core.designsystem.components.SeeroSignInButton
-import eg.seero.core.designsystem.icon.SeeroIcons
-import eg.seero.core.designsystem.theme.SeeroSize
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.theme.SeeroSpacing
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.auth_continue_apple
 import eg.seero.core.localization.generated.resources.auth_continue_google
 import eg.seero.core.localization.generated.resources.auth_failed
 import eg.seero.core.localization.generated.resources.auth_unavailable
-import eg.seero.core.localization.localizedMessage
+import eg.seero.core.localization.generated.resources.error_title_sign_in
 import eg.seero.core.network.ApiErrorCodes
 import eg.seero.feature.auth.data.rememberProviderSignIn
 import eg.seero.feature.auth.model.AuthProvider
@@ -47,7 +42,7 @@ internal fun SignInButtons(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val providerSignIn = rememberProviderSignIn()
     RunsProviderRequest(state.request, providerSignIn, viewModel::onProviderResult)
-    SignInButtonsContent(state, providerSignIn.providers, viewModel::start, modifier)
+    SignInButtonsContent(state, providerSignIn.providers, viewModel::start, modifier, onDismissError = viewModel::dismissError)
 }
 
 /** Stateless, for the screenshot tests and the sign-in sheet. */
@@ -57,6 +52,7 @@ internal fun SignInButtonsContent(
     providers: List<AuthProvider>,
     onProvider: (AuthProvider) -> Unit,
     modifier: Modifier = Modifier,
+    onDismissError: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.md)) {
         if (providers.isEmpty()) {
@@ -79,37 +75,24 @@ internal fun SignInButtonsContent(
                     ),
             )
         }
+        // A sign-in that did not work is told in the error sheet (ERR-M1).
         val problem =
             when {
-                state.failed -> stringResource(Res.string.auth_failed)
+                state.failed -> ErrorText(Res.string.error_title_sign_in, Res.string.auth_failed)
                 state.error != null -> signInErrorText(state.error)
                 else -> null
             }
-        problem?.let { SignInErrorLine(it) }
+        problem?.let { SeeroErrorSheet(props = SeeroErrorSheet.Props(error = it, onDismiss = onDismissError)) }
     }
 }
 
 /** UNAUTHORIZED here means the provider's token was refused: "couldn't sign you in", not "signed out". */
-@Composable
-private fun signInErrorText(error: AppError): String =
+private fun signInErrorText(error: AppError): ErrorText =
     if ((error as? AppError.Api)?.code == ApiErrorCodes.UNAUTHORIZED) {
-        stringResource(Res.string.auth_failed)
+        ErrorText(Res.string.error_title_sign_in, Res.string.auth_failed)
     } else {
-        error.localizedMessage()
+        error.errorText()
     }
-
-/** Error text in `onErrorContainer` (handoff: `error` is only 3.9:1 at this size), announced once. */
-@Composable
-private fun SignInErrorLine(text: String) {
-    val color = MaterialTheme.colorScheme.onErrorContainer
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.sm),
-        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Icon(SeeroIcons.Error.outlined(), contentDescription = null, tint = color, modifier = Modifier.size(SeeroSize.iconMedium))
-        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = color)
-    }
-}
 
 private fun AuthProvider.button(): SeeroSignInButton.Provider =
     when (this) {

@@ -32,7 +32,7 @@ import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.localization.ProvideAppLanguage
-import eg.seero.core.localization.messageRes
+import eg.seero.core.localization.errorText
 import eg.seero.deeplink.AppDeepLinkInbox
 import eg.seero.di.AppAppearanceState
 import eg.seero.di.AppLanguageState
@@ -137,7 +137,9 @@ fun App(
     onBarContent: (IosBarContent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    App(modifier) {
+    val selected by tabs.state.collectAsStateWithLifecycle()
+    // The app-wide error sheet (ERR-M1) opens on the selected tab's root only, once, over what is on screen.
+    App(modifier, showsErrors = selected.selected == tab) {
         val language by koinInject<AppLanguageState>().language.collectAsStateWithLifecycle()
         // My trips' badge (MV-M15), on the native bar as on Android's.
         val upcomingTrips by koinInject<UpcomingTrips>().count.collectAsStateWithLifecycle()
@@ -181,11 +183,12 @@ fun App(
  * The language is read from the process-wide [AppLanguageState] before anything is drawn, so the first
  * frame is already in the right script and layout direction — Arabic is the default, so getting this
  * wrong is the common case, not an edge one — and a switch (Profile, a link's `?lang=`) reaches every
- * root at once.
+ * root at once. [showsErrors] is false on an iOS tab root not on screen (each tab is its own root).
  */
 @Composable
 private fun App(
     modifier: Modifier = Modifier,
+    showsErrors: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val languages: AppLanguageState = koinInject()
@@ -201,10 +204,11 @@ private fun App(
 
     ProvideAppLanguage(language) {
         SeeroTheme(locale = language.toSeeroLocale(), theme = theme) {
-            // Inside the theme and the language: the snackbar is themed, mirrored and localized.
+            // Inside the theme and the language: the error sheet is themed, mirrored and localized.
             SeeroErrorHost(
-                message = pendingError?.let { SeeroErrorMessage(id = it.id, text = it.error.messageRes()) },
+                message = pendingError?.let { SeeroErrorMessage(id = it.id, text = it.error.errorText()) },
                 onDismissed = { shown -> errors.dismiss(shown.id) },
+                showing = showsErrors,
             ) {
                 // The page's off-white (M4-M12) under every screen, before the tab Scaffold paints it too.
                 Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTagsAsResourceIds()) {

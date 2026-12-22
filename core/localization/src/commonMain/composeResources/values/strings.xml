@@ -453,6 +453,20 @@
     <string name="error_rate_limited">Too many tries. Wait a minute and try again.</string>
     <string name="error_payment_declined">Your payment didn’t go through. Try again, or pay another way.</string>
     <string name="error_hold_blocked">Booking is paused for a while on this account and this device. You can still join a waiting list.</string>
+    <!-- ERR-M1: the error sheet (SeeroErrorSheet): its title by error code, the one button, and the line above a list of fields to fix. -->
+    <string name="error_sheet_ok">OK</string>
+    <string name="error_sheet_fix_these">Fix these, then try again:</string>
+    <string name="error_title_generic">Something went wrong</string>
+    <string name="error_title_timeout">That took too long</string>
+    <string name="error_title_validation">Check your details</string>
+    <string name="error_title_booking">Your booking didn’t go through</string>
+    <string name="error_title_payment">Your payment didn’t go through</string>
+    <string name="error_title_rate_limited">Too many tries</string>
+    <string name="error_title_signed_out">You’re signed out</string>
+    <string name="error_title_update">Update Seero</string>
+    <string name="error_title_not_done">That didn’t go through</string>
+    <string name="error_title_photo">Photo not added</string>
+    <string name="error_title_sign_in">Couldn’t sign you in</string>
     <!-- Screen-reader state of a button whose action is in flight. -->
     <string name="a11y_busy">Loading</string>
     <string name="action_retry">Try again</string>
@@ -1461,10 +1475,10 @@
     <string name="guide_payout_holder_invalid">Enter the name on the account, up to %1$d characters.</string>
     <string name="guide_payout_iban">IBAN</string>
     <string name="guide_payout_iban_help">EG and 27 digits, as on your bank papers</string>
-    <string name="guide_payout_iban_invalid">An Egyptian IBAN is EG followed by 27 digits.</string>
+    <string name="guide_payout_iban_invalid">An Egyptian IBAN is EG followed by 27 digits. Check each digit against your bank papers.</string>
     <string name="guide_payout_instapay">InstaPay address or mobile</string>
     <string name="guide_payout_instapay_help">name@instapay, or the mobile linked to it</string>
-    <string name="guide_payout_instapay_invalid">Enter your InstaPay address or mobile.</string>
+    <string name="guide_payout_instapay_invalid">Enter your InstaPay address (name@instapay) or the 11-digit mobile linked to it.</string>
     <string name="guide_payout_secure">Kept encrypted. Seero only ever shows the last few characters.</string>
     <string name="guide_apply_send">Send application</string>
     <string name="guide_apply_update">Update application</string>

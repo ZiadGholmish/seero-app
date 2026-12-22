@@ -151,6 +151,34 @@ class CallApiTest {
             assertIs<AppResult.Failure>(result)
         }
 
+    /** openapi `ApiError.violations` (ERR-M1): the field paths come through, once each, and their messages are not kept. */
+    @Test
+    fun `a validation failure carries the fields it names`() =
+        runTest {
+            val body =
+                """{"success":false,"data":null,"error":{"code":"VALIDATION_FAILED","message":"Validation failed",""" +
+                    """"violations":[{"field":"listing.pricePiastres","message":"must be greater than 0"},""" +
+                    """{"field":"listing.translations[0].title","message":"must not be blank"},""" +
+                    """{"field":"listing.pricePiastres","message":"must be a whole number"}]}}"""
+            val client = clientReturning(body, HttpStatusCode.BadRequest)
+
+            val error = assertIs<AppError.Api>((callApi<Payload> { client.post("trips") } as AppResult.Failure).error)
+
+            assertEquals("VALIDATION_FAILED", error.code)
+            assertEquals(listOf("listing.pricePiastres", "listing.translations[0].title"), error.violatedFields)
+        }
+
+    @Test
+    fun `a validation failure without violations names no field`() =
+        runTest {
+            val body = """{"success":false,"data":null,"error":{"code":"VALIDATION_FAILED","message":"payout.details is required"}}"""
+            val client = clientReturning(body, HttpStatusCode.BadRequest)
+
+            val error = assertIs<AppError.Api>((callApi<Payload> { client.post("trips") } as AppResult.Failure).error)
+
+            assertEquals(emptyList(), error.violatedFields)
+        }
+
     /** openapi `HoldBlocked`: 403, `error.retryAfter` and the same figure as `Retry-After` (MB-M1). */
     @Test
     fun `a hold block carries the seconds until holds are taken again`() =

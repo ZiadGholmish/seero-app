@@ -49,6 +49,7 @@ import eg.seero.core.designsystem.components.SeeroErrorView
 import eg.seero.core.designsystem.components.SeeroLoadingView
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.lifecycle.RefreshesOnReturn
@@ -57,9 +58,13 @@ import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.seeroShadow
+import eg.seero.core.localization.ErrorText
 import eg.seero.core.localization.currentAppLanguage
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
+import eg.seero.core.localization.generated.resources.error_generic
+import eg.seero.core.localization.generated.resources.error_title_not_done
 import eg.seero.core.localization.generated.resources.guide_lang_ar
 import eg.seero.core.localization.generated.resources.guide_lang_de
 import eg.seero.core.localization.generated.resources.guide_lang_en
@@ -305,6 +310,18 @@ private fun GuideList(
     modifier: Modifier = Modifier,
 ) {
     val arabic = currentAppLanguage == AppLanguage.ARABIC
+    // A refused ask, removal or rating is told in the error sheet (ERR-M1); a done one stays a banner in the list.
+    state.problem?.let { problem ->
+        SeeroErrorSheet(
+            props =
+                SeeroErrorSheet.Props(
+                    error = guideProblemTitle(problem),
+                    message = guideProblemText(problem),
+                    onDismiss = actions.onDismissNotice,
+                    testTag = GUIDES_PROBLEM_TAG,
+                ),
+        )
+    }
     LazyColumn(
         modifier = modifier.fillMaxWidth().testTag(GUIDES_LIST_TAG),
         contentPadding =
@@ -328,11 +345,6 @@ private fun GuideList(
                 key = KEY_NOTICE,
                 contentType = KEY_NOTICE,
             ) { Banner(noticeText(notice), warning = false, onDismiss = actions.onDismissNotice) }
-        }
-        state.problem?.let { problem ->
-            item(key = KEY_PROBLEM, contentType = KEY_PROBLEM) {
-                Banner(guideProblemText(problem), warning = true, onDismiss = actions.onDismissNotice)
-            }
         }
         if (!load.facts.canAsk) {
             item(key = KEY_CLOSED, contentType = KEY_CLOSED) {
@@ -625,6 +637,14 @@ private fun noticeText(notice: GuidesNotice): String =
         is GuidesNotice.Reported -> stringResource(Res.string.host_guides_reported, notice.name)
     }
 
+/** The sheet's title and the offline picture for [problem]; its words are [guideProblemText]. */
+private fun guideProblemTitle(problem: GuideProblem): ErrorText =
+    if (problem is GuideProblem.Other) {
+        problem.error.errorText()
+    } else {
+        ErrorText(Res.string.error_title_not_done, Res.string.error_generic)
+    }
+
 /** Every refusal in words, from its code and reason only (rule 5); anything else is the error's localised message. */
 @Composable
 internal fun guideProblemText(problem: GuideProblem): String =
@@ -758,7 +778,6 @@ private const val LIST_SEPARATOR = ", "
 private const val ARABIC_LIST_SEPARATOR = "، "
 private const val KEY_INTRO = "intro"
 private const val KEY_NOTICE = "notice"
-private const val KEY_PROBLEM = "problem"
 private const val KEY_CLOSED = "closed"
 private const val KEY_NONE = "none"
 private const val KEY_ROW = "row"

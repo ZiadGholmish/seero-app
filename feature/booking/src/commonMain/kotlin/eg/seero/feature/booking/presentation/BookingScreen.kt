@@ -34,11 +34,13 @@ import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
 import eg.seero.core.localization.generated.resources.booking_blocked_in_days
@@ -161,7 +163,7 @@ internal fun BookingScreen(
                 else -> BookingFormSkeleton()
             }
         }
-        HoldBar(state, onHold = viewModel::placeHold)
+        HoldBar(state, onHold = viewModel::placeHold, onDismissError = viewModel::dismissHoldError)
     }
 }
 
@@ -257,7 +259,7 @@ private fun Heading(trip: BookingTripDto) {
 }
 
 /**
- * The sticky bar: why the last hold failed (if it did), the one coral button, and the hold
+ * The sticky bar: why the seats were let go (if they were), the one coral button, and the hold
  * explanation. While the hold is in flight the button keeps its coral fill with a progress
  * indicator and ignores taps, so a double tap cannot place two holds.
  *
@@ -268,7 +270,10 @@ private fun Heading(trip: BookingTripDto) {
 private fun HoldBar(
     state: BookingUiState,
     onHold: () -> Unit,
+    onDismissError: () -> Unit = {},
 ) {
+    // A refused hold (seats gone, booking closed, no connection) is told in the error sheet (ERR-M1).
+    state.holdError?.let { SeeroErrorSheet(props = SeeroErrorSheet.Props(error = it.errorText(), onDismiss = onDismissError)) }
     StickyActionBar {
         val block = state.holdBlock
         if (block != null) {
@@ -278,7 +283,6 @@ private fun HoldBar(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.sm)) {
             val message =
                 when {
-                    state.holdError != null -> state.holdError.localizedMessage()
                     state.holdExpired -> stringResource(Res.string.error_hold_expired)
                     state.pickupChanged -> stringResource(Res.string.booking_pickup_changed)
                     else -> null

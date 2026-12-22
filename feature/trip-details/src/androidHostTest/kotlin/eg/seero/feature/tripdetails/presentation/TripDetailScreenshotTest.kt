@@ -44,6 +44,7 @@ import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.localization.ProvideAppLanguage
 import eg.seero.core.network.ApiErrorCodes
 import eg.seero.core.testing.FakeWaitlistJoinsStore
+import eg.seero.core.testing.captureFullScreen
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.core.testing.storedJoin
 import eg.seero.feature.tripdetails.data.FakeTripDetailRepository
@@ -633,7 +634,7 @@ class TripDetailScreenshotTest {
     @Config(qualifiers = "en-w360dp-h900dp-xhdpi")
     @Test
     fun waitlistFullArabic() =
-        snap("trip_detail_waitlist_full", AppLanguage.ARABIC, select = SOLD_OUT_ID, act = ::fillAndJoin) {
+        snap("trip_detail_waitlist_full", AppLanguage.ARABIC, select = SOLD_OUT_ID, act = ::fillAndJoin, full = true) {
             serve(TripDetailPayloads.arabic, TripDetailPayloads.arabicDepartures)
             joinWaitlist = { _, _ -> AppResult.Failure(AppError.Api(ApiErrorCodes.RATE_LIMITED, "full", 429)) }
         }
@@ -641,7 +642,7 @@ class TripDetailScreenshotTest {
     @Config(qualifiers = "en-w360dp-h900dp-xhdpi")
     @Test
     fun waitlistFullEnglish() =
-        snap("trip_detail_waitlist_full", AppLanguage.ENGLISH, select = SOLD_OUT_ID, act = ::fillAndJoin) {
+        snap("trip_detail_waitlist_full", AppLanguage.ENGLISH, select = SOLD_OUT_ID, act = ::fillAndJoin, full = true) {
             serve(TripDetailPayloads.english, TripDetailPayloads.englishDepartures)
             joinWaitlist = { _, _ -> AppResult.Failure(AppError.Api(ApiErrorCodes.RATE_LIMITED, "full", 429)) }
         }
@@ -1078,6 +1079,8 @@ class TripDetailScreenshotTest {
         link: TripLink = TripLink(),
         hearts: TripHearts = TripHearts.None,
         onTravellerClick: ((publicId: String?) -> Unit)? = null,
+        // The shot holds the error sheet (ERR-M1): a second window, which only the whole screen shows.
+        full: Boolean = false,
         stub: FakeTripDetailRepository.() -> Unit,
     ) {
         val viewModel = TripDetailViewModel(SLUG, FakeTripDetailRepository().apply(stub), waitlists, link, hearts)
@@ -1139,7 +1142,11 @@ class TripDetailScreenshotTest {
             scrollToSection(scrollTo)
             compose.mainClock.advanceTimeBy(SETTLE_MS)
         }
-        if (prefix != null) compose.captureScreenshot("${prefix}_${language.tag}")
+        when {
+            prefix == null -> Unit
+            full -> compose.captureFullScreen("${prefix}_${language.tag}")
+            else -> compose.captureScreenshot("${prefix}_${language.tag}")
+        }
     }
 
     /**

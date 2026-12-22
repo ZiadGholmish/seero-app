@@ -152,6 +152,9 @@ internal class WriteReviewViewModel(
         }
     }
 
+    /** The error sheet was closed (ERR-M1). */
+    fun dismissProblem() = _uiState.update { it.copy(problem = null) }
+
     /** Null for CONFLICT, which is not a problem to show but the end of the page. */
     private fun AppError.toProblem(): SubmitProblem? {
         val api = this as? AppError.Api ?: return SubmitProblem.Other(this)

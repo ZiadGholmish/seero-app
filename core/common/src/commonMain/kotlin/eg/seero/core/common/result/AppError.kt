@@ -24,6 +24,10 @@ sealed interface AppError {
      * [retryAfterSeconds] is the contract's `ApiError.retryAfter` (or the `Retry-After` header when the body has none):
      * whole seconds until the same request can succeed, where the server knows it (`HOLD_BLOCKED`, MB-M1). Counted
      * from when the answer arrived, so the caller reads its clock right away.
+     *
+     * [violatedFields] is the `field` of each of the contract's `ApiError.violations` (VALIDATION_FAILED only, ERR-M1):
+     * the request paths the server refused, e.g. `payout.details`, for a form to mark and name. Only the paths: the
+     * entries' messages are never parsed or shown. Empty when the failure is not about one field (a domain rule).
      */
     data class Api(
         val code: String,
@@ -31,6 +35,7 @@ sealed interface AppError {
         val httpStatus: Int?,
         val reason: String? = null,
         val retryAfterSeconds: Long? = null,
+        val violatedFields: List<String> = emptyList(),
     ) : AppError
 
     /** The body did not match the contract. Never retryable — it is a bug. */

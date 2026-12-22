@@ -22,14 +22,14 @@ import kotlinx.coroutines.flow.update
  * acting on the error.
  *
  * **Acknowledged queue, not a channel.** An error stays at the head ([current]) until the host
- * calls [dismiss] after the snackbar has left the screen on its own. A host that is torn down
+ * calls [dismiss] once the person has closed the error sheet (ERR-M1; a snackbar before). A host that is torn down
  * while showing it — a language switch re-keys the composition, an Activity is recreated — never
  * acknowledges it, so the next host shows the same message again, in the new language. (A channel
  * hands the element over before it is shown, so that message was lost.) The controller is
  * app-scoped, so this covers everything short of process death, which drops the queue.
  */
 class AppErrorController {
-    /** An error waiting for, or on, the screen. [id] tells two equal errors apart. */
+    /** An error waiting for, or on, the screen. [id] identifies it for [dismiss]. */
     data class Pending(
         val id: Long,
         val error: AppError,
@@ -40,7 +40,10 @@ class AppErrorController {
     /** The error the host should be showing now, or null. Changes only on [show] into an empty queue and on [dismiss]. */
     val current: Flow<Pending?> = queue.map { it.items.firstOrNull() }.distinctUntilChanged()
 
-    /** Non-suspending, so a view model can call it from any branch without a scope. */
+    /**
+     * Non-suspending, so a view model can call it from any branch without a scope. An error equal to one already
+     * pending (waiting or on screen) is skipped; once that one is dismissed, the same error shows again.
+     */
     fun show(error: AppError) = queue.update { it.enqueue(error) }
 
     /** The host has finished showing the [Pending] with [id]; the next one, if any, becomes [current]. */
@@ -51,6 +54,9 @@ class AppErrorController {
         val items: List<Pending> = emptyList(),
     ) {
         fun enqueue(error: AppError): Queue {
+            // Every error needs an OK, so the same one again (offline, each heart tapped fails alike) would mean
+            // tapping OK once per copy for one message. One already waiting, or on screen, says it.
+            if (items.any { it.error == error }) return this
             val added = items + Pending(nextId, error)
             // Keep the head (it may be on screen); beyond that, keep only the newest.
             val kept = if (added.size <= BUFFER) added else listOf(added.first()) + added.drop(1).takeLast(BUFFER - 1)

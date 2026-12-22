@@ -39,6 +39,7 @@ import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.SeeroSecondaryButton
 import eg.seero.core.designsystem.components.SeeroSkeletonLine
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSpacing
@@ -94,6 +95,7 @@ import eg.seero.feature.booking.navigation.HoldRoute
 import eg.seero.feature.booking.presentation.components.BookingThumbnail
 import eg.seero.feature.booking.presentation.components.BookingTopBar
 import eg.seero.feature.booking.presentation.components.DiscountRow
+import eg.seero.feature.booking.presentation.components.PAYMENT_ERROR_SHEET_TAG
 import eg.seero.feature.booking.presentation.components.PayerFields
 import eg.seero.feature.booking.presentation.components.PaymentMethods
 import eg.seero.feature.booking.presentation.components.PaymentProblem
@@ -101,6 +103,7 @@ import eg.seero.feature.booking.presentation.components.PromoActions
 import eg.seero.feature.booking.presentation.components.PromoSection
 import eg.seero.feature.booking.presentation.components.StruckTotal
 import eg.seero.feature.booking.presentation.components.SummaryRow
+import eg.seero.feature.booking.presentation.components.paymentErrorText
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -257,7 +260,21 @@ internal fun HoldScreen(
                         actions = promoActions,
                     )
                 }
-                PaymentProblem(error = state.paymentError, declined = state.declined, attemptsExhausted = state.attemptsExhausted)
+                // A payment that did not start is told in the error sheet (ERR-M1); a decline at the provider's page and
+                // a hold out of attempts are the hold's state, so they stay in place above the methods.
+                if (!state.attemptsExhausted) {
+                    state.paymentError?.let { error ->
+                        SeeroErrorSheet(
+                            props =
+                                SeeroErrorSheet.Props(
+                                    error = paymentErrorText(error),
+                                    onDismiss = viewModel::dismissPaymentError,
+                                    testTag = PAYMENT_ERROR_SHEET_TAG,
+                                ),
+                        )
+                    }
+                }
+                PaymentProblem(declined = state.declined, attemptsExhausted = state.attemptsExhausted)
                 // No picker once this hold takes no more payment attempts: only the pay bar's "hold again" goes on.
                 if (!state.attemptsExhausted) {
                     PaymentMethods(methods = state.methods, selected = state.method, enabled = editable, onSelect = viewModel::selectMethod)

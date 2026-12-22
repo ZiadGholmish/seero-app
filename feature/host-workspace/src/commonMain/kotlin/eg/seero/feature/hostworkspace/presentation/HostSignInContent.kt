@@ -23,19 +23,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import eg.seero.core.designsystem.components.SeeroFormField
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
+import eg.seero.core.localization.generated.resources.error_title_not_done
+import eg.seero.core.localization.generated.resources.error_title_rate_limited
+import eg.seero.core.localization.generated.resources.error_title_sign_in
+import eg.seero.core.localization.generated.resources.error_title_validation
 import eg.seero.core.localization.generated.resources.host_change_body
 import eg.seero.core.localization.generated.resources.host_change_confirm
 import eg.seero.core.localization.generated.resources.host_change_expired
@@ -57,7 +62,6 @@ import eg.seero.core.localization.generated.resources.host_sign_in_rate_limited
 import eg.seero.core.localization.generated.resources.host_sign_in_refused
 import eg.seero.core.localization.generated.resources.host_sign_in_submit
 import eg.seero.core.localization.generated.resources.host_sign_in_title
-import eg.seero.core.localization.localizedMessage
 import eg.seero.feature.hostworkspace.presentation.components.HostTopBar
 import org.jetbrains.compose.resources.stringResource
 
@@ -71,6 +75,7 @@ internal class HostSignInActions(
     val onConfirmPassword: (String) -> Unit = {},
     val onChangePassword: () -> Unit = {},
     val onOtherAccount: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
 )
 
 /**
@@ -105,7 +110,7 @@ internal fun HostSignInContent(
         ) {
             Intro(changing)
             if (changing) ChangeFields(state, actions) else CredentialFields(state, actions)
-            Problem(state)
+            Problem(state, actions.onDismissProblem)
             if (changing) {
                 TextButton(onClick = actions.onOtherAccount, enabled = !state.busy, modifier = Modifier.testTag(HOST_OTHER_ACCOUNT_TAG)) {
                     Text(
@@ -252,29 +257,23 @@ private fun ChangeFields(
     )
 }
 
+/** A refused sign-in or password change, told in the error sheet (ERR-M1); the fields keep their own marks. */
 @Composable
-private fun Problem(state: HostSignInUiState) {
-    val text =
-        when (state.problem) {
-            HostSignInProblem.Refused -> stringResource(Res.string.host_sign_in_refused)
-            HostSignInProblem.ChangeExpired -> stringResource(Res.string.host_change_expired)
-            HostSignInProblem.PasswordRejected -> stringResource(Res.string.host_change_rejected)
-            HostSignInProblem.RateLimited -> stringResource(Res.string.host_sign_in_rate_limited)
-            null -> state.error?.localizedMessage()
-        } ?: return
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onErrorContainer,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(SeeroTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.errorContainer)
-                .padding(SeeroSpacing.md)
-                .semantics { liveRegion = LiveRegionMode.Assertive },
-    )
+private fun Problem(
+    state: HostSignInUiState,
+    onDismiss: () -> Unit,
+) {
+    hostSignInProblemText(state)?.let { SeeroErrorSheet(props = SeeroErrorSheet.Props(error = it, onDismiss = onDismiss)) }
 }
+
+internal fun hostSignInProblemText(state: HostSignInUiState): ErrorText? =
+    when (state.problem) {
+        HostSignInProblem.Refused -> ErrorText(Res.string.error_title_sign_in, Res.string.host_sign_in_refused)
+        HostSignInProblem.ChangeExpired -> ErrorText(Res.string.error_title_not_done, Res.string.host_change_expired)
+        HostSignInProblem.PasswordRejected -> ErrorText(Res.string.error_title_validation, Res.string.host_change_rejected)
+        HostSignInProblem.RateLimited -> ErrorText(Res.string.error_title_rate_limited, Res.string.host_sign_in_rate_limited)
+        null -> state.error?.errorText()
+    }
 
 internal const val HOST_EMAIL_TAG = "host_sign_in_email"
 internal const val HOST_PASSWORD_TAG = "host_sign_in_password"

@@ -17,6 +17,7 @@ import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.localization.ProvideAppLanguage
 import eg.seero.core.network.ApiErrorCodes
+import eg.seero.core.testing.captureFullScreen
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.core.testing.reduceSystemMotion
 import eg.seero.feature.booking.data.BookingFixtures
@@ -293,7 +294,8 @@ class BookingScreenshotTest {
             vm.setGuestPhone("010 1234 5678")
             vm.placeHold()
         }
-        capture("booking_no_seats", language)
+        // The refusal opens the error sheet (ERR-M1), a second window: the whole screen shows it over the re-read dates.
+        capture("booking_no_seats", language, full = true)
     }
 
     /**
@@ -396,11 +398,18 @@ class BookingScreenshotTest {
     private fun capture(
         prefix: String,
         language: AppLanguage,
+        full: Boolean = false,
     ) {
         compose.waitForIdle()
-        // Let colour animations (the button's fill) settle; the clock is paused.
+        // Let colour animations (the button's fill, a sheet sliding up) settle; the clock is paused.
         compose.mainClock.advanceTimeBy(SETTLE_MS)
-        compose.captureScreenshot("${prefix}_${language.tag}")
+        if (full) {
+            // The sheet's window opens on the frame after the refusal lands, then slides up: settle once more.
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(SETTLE_MS)
+            compose.waitForIdle()
+        }
+        if (full) compose.captureFullScreen("${prefix}_${language.tag}") else compose.captureScreenshot("${prefix}_${language.tag}")
     }
 
     private companion object {

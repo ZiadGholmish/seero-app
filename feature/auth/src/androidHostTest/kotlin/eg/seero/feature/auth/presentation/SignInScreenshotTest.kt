@@ -28,6 +28,7 @@ import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.localization.ProvideAppLanguage
 import eg.seero.core.network.ApiErrorCodes
+import eg.seero.core.testing.captureFullScreen
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.feature.auth.data.ProfilePrompt
 import eg.seero.feature.auth.model.AuthProvider
@@ -84,13 +85,13 @@ class SignInScreenshotTest {
 
     @Test
     fun refusedArabic() =
-        shoot("sign_in_refused_busy", AppLanguage.ARABIC, lottie = true) {
+        shoot("sign_in_refused_busy", AppLanguage.ARABIC, lottie = true, full = true) {
             SignInContent(refused, listOf(AuthProvider.Google), SignInActions())
         }
 
     @Test
     fun refusedEnglish() =
-        shoot("sign_in_refused_busy", AppLanguage.ENGLISH, lottie = true) {
+        shoot("sign_in_refused_busy", AppLanguage.ENGLISH, lottie = true, full = true) {
             SignInContent(refused, listOf(AuthProvider.Google), SignInActions())
         }
 
@@ -288,6 +289,7 @@ class SignInScreenshotTest {
         language: AppLanguage,
         lottie: Boolean = false,
         theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
+        full: Boolean = false,
         content: @Composable () -> Unit,
     ) {
         compose.setContent {
@@ -307,7 +309,8 @@ class SignInScreenshotTest {
                 LOTTIE_LOAD_TIMEOUT_MS,
             ) { compose.onAllNodesWithTag(SEERO_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }
         }
-        compose.captureScreenshot("${prefix}_${language.tag}")
+        // A refusal opens the error sheet (ERR-M1), a second window that only the whole screen shows.
+        if (full) compose.captureFullScreen("${prefix}_${language.tag}") else compose.captureScreenshot("${prefix}_${language.tag}")
     }
 
     private object KeyboardMode : InputModeManager {

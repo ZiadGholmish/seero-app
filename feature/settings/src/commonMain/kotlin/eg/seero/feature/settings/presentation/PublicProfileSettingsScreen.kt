@@ -14,16 +14,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +35,16 @@ import eg.seero.core.catalog.presentation.components.TextSkeleton
 import eg.seero.core.designsystem.components.SeeroErrorView
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroSkeleton
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroBorder
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
+import eg.seero.core.localization.generated.resources.error_title_not_done
 import eg.seero.core.localization.generated.resources.public_profile_full_name
 import eg.seero.core.localization.generated.resources.public_profile_full_name_hint
 import eg.seero.core.localization.generated.resources.public_profile_intro
@@ -95,17 +94,15 @@ internal fun PublicProfileSettingsScreen(
     val leave by rememberUpdatedState(onBack)
     LaunchedEffect(state.signedOut) { if (state.signedOut) leave() }
 
-    val snackbar = remember { SnackbarHostState() }
-    val failed = stringResource(Res.string.public_profile_save_failed)
-    // Cleared only once the snackbar has gone, as Profile's "Saved" (M3-M0b review #1).
-    LaunchedEffect(state.saveFailed) {
-        if (state.saveFailed) {
-            try {
-                snackbar.showSnackbar(failed)
-            } finally {
-                viewModel.saveFailedShown()
-            }
-        }
+    // A switch that did not save is told in the error sheet (ERR-M1); it already went back to the server's value.
+    if (state.saveFailed) {
+        SeeroErrorSheet(
+            props =
+                SeeroErrorSheet.Props(
+                    error = ErrorText(Res.string.error_title_not_done, Res.string.public_profile_save_failed),
+                    onDismiss = viewModel::saveFailedShown,
+                ),
+        )
     }
     Box(Modifier.fillMaxSize()) {
         PublicProfileSettingsContent(
@@ -118,13 +115,6 @@ internal fun PublicProfileSettingsScreen(
                     onRetry = viewModel::retry,
                 ),
         )
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(SeeroSpacing.gutter)) { data ->
-            Snackbar(
-                shape = SeeroTheme.shapes.medium,
-                containerColor = MaterialTheme.colorScheme.inverseSurface,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-            ) { Text(data.visuals.message, style = MaterialTheme.typography.bodyMedium) }
-        }
     }
 }
 

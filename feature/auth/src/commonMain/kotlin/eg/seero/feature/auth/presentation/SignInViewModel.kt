@@ -93,6 +93,9 @@ internal class SignInViewModel(
         }
     }
 
+    /** The error sheet was closed (ERR-M1). */
+    fun dismissError() = _uiState.update { it.copy(failed = false, error = null) }
+
     /** What the provider's UI gave back for [request]; a stale answer (another request since) is ignored. */
     fun onProviderResult(
         request: ProviderRequest,

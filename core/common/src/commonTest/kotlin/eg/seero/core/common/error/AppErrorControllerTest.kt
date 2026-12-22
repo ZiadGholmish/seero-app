@@ -53,14 +53,40 @@ class AppErrorControllerTest {
         }
 
     @Test
-    fun `the same error twice is two messages`() =
+    fun `the same error while one is pending is shown once and closed with one dismiss`() =
         runTest {
             val controller = AppErrorController()
+            repeat(3) { controller.show(AppError.Network) }
+
+            controller.dismiss(controller.current.first()!!.id)
+
+            assertNull(controller.current.first())
+        }
+
+    @Test
+    fun `an equal error waiting behind another is skipped too`() =
+        runTest {
+            val controller = AppErrorController()
+            controller.show(AppError.Timeout)
             controller.show(AppError.Network)
             controller.show(AppError.Network)
 
+            controller.dismiss(controller.current.first()!!.id)
+            assertEquals(AppError.Network, controller.current.first()?.error)
+            controller.dismiss(controller.current.first()!!.id)
+
+            assertNull(controller.current.first())
+        }
+
+    @Test
+    fun `the same error after the first was dismissed is a new message`() =
+        runTest {
+            val controller = AppErrorController()
+            controller.show(AppError.Network)
             val first = controller.current.first()!!
             controller.dismiss(first.id)
+
+            controller.show(AppError.Network)
             val second = controller.current.first()!!
 
             assertEquals(AppError.Network, second.error)

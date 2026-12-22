@@ -37,6 +37,8 @@ import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.seeroShadow
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.account_name_invalid
 import eg.seero.core.localization.generated.resources.booking_guest_name
@@ -58,7 +60,7 @@ import eg.seero.core.localization.generated.resources.booking_payer_card_name
 import eg.seero.core.localization.generated.resources.booking_payer_card_note
 import eg.seero.core.localization.generated.resources.booking_payer_vf_number
 import eg.seero.core.localization.generated.resources.error_payment_declined
-import eg.seero.core.localization.localizedMessage
+import eg.seero.core.localization.generated.resources.error_title_payment
 import eg.seero.core.network.ApiErrorCodes
 import eg.seero.core.network.ApiErrorReasons
 import eg.seero.feature.booking.presentation.PayerForm
@@ -263,12 +265,29 @@ internal fun PayerFields(
 }
 
 /**
- * Why the last try did not start or went through: the provider declined it (at its page, [declined], or when asked
- * to start), too little time was left, or any other failure in its localised words. Announced as it appears.
+ * The error sheet's words for a payment that did not start (ERR-M1), by code and reason: too little time left, the
+ * pickup gone, the price moved (nothing charged), or the error's own.
+ */
+internal fun paymentErrorText(error: AppError): ErrorText {
+    val api = error as? AppError.Api
+    return when {
+        api?.code == ApiErrorCodes.HOLD_EXPIRED -> ErrorText(Res.string.error_title_payment, Res.string.booking_pay_too_late)
+        api?.reason == ApiErrorReasons.PICKUP_UNKNOWN -> ErrorText(Res.string.error_title_payment, Res.string.booking_pay_pickup_gone)
+        api?.reason == ApiErrorReasons.PRICE_CHANGED -> ErrorText(Res.string.error_title_payment, Res.string.booking_pay_price_changed)
+        api?.code == ApiErrorCodes.PAYMENT_DECLINED -> ErrorText(Res.string.error_title_payment, Res.string.error_payment_declined)
+        else -> error.errorText()
+    }
+}
+
+internal const val PAYMENT_ERROR_SHEET_TAG = "payment_error_sheet"
+
+/**
+ * What stays on the page after a failed try (ERR-M1: the failure itself is told in the error sheet, see
+ * [paymentErrorText]): no tries are left, or the provider declined it at its page ([declined]). Announced as it
+ * appears.
  */
 @Composable
 internal fun PaymentProblem(
-    error: AppError?,
     declined: Boolean,
     attemptsExhausted: Boolean = false,
 ) {
@@ -276,11 +295,6 @@ internal fun PaymentProblem(
         when {
             // Known from the refusal or from a HELD read without methods: said the same way either way.
             attemptsExhausted -> stringResource(Res.string.booking_pay_attempts_exhausted)
-            error is AppError.Api && error.code == ApiErrorCodes.HOLD_EXPIRED -> stringResource(Res.string.booking_pay_too_late)
-            error is AppError.Api && error.reason == ApiErrorReasons.PICKUP_UNKNOWN -> stringResource(Res.string.booking_pay_pickup_gone)
-            // MPC-M1: the price moved before the payment started; nothing was charged, the total above is read again.
-            error is AppError.Api && error.reason == ApiErrorReasons.PRICE_CHANGED -> stringResource(Res.string.booking_pay_price_changed)
-            error != null -> error.localizedMessage()
             declined -> stringResource(Res.string.error_payment_declined)
             else -> return
         }

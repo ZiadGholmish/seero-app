@@ -18,6 +18,7 @@ import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.localization.ProvideAppLanguage
 import eg.seero.core.network.ApiErrorCodes
 import eg.seero.core.network.auth.SessionState
+import eg.seero.core.testing.captureFullScreen
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.core.testing.reduceSystemMotion
 import eg.seero.feature.hostworkspace.data.sampleDeparture
@@ -76,6 +77,7 @@ class HostWorkspaceScreenshotTest {
             "host_sign_in_dark",
             AppLanguage.ARABIC,
             dark = true,
+            full = true,
         ) { HostSignInContent(refused, HostSignInActions()) }
 
     @Test fun signInDarkEn() =
@@ -83,11 +85,18 @@ class HostWorkspaceScreenshotTest {
             "host_sign_in_dark",
             AppLanguage.ENGLISH,
             dark = true,
+            full = true,
         ) { HostSignInContent(refused, HostSignInActions()) }
 
-    @Test fun signInRefusedAr() = shoot("host_sign_in_refused", AppLanguage.ARABIC) { HostSignInContent(refused, HostSignInActions()) }
+    @Test fun signInRefusedAr() =
+        shoot("host_sign_in_refused", AppLanguage.ARABIC, full = true) {
+            HostSignInContent(refused, HostSignInActions())
+        }
 
-    @Test fun signInRefusedEn() = shoot("host_sign_in_refused", AppLanguage.ENGLISH) { HostSignInContent(refused, HostSignInActions()) }
+    @Test fun signInRefusedEn() =
+        shoot("host_sign_in_refused", AppLanguage.ENGLISH, full = true) {
+            HostSignInContent(refused, HostSignInActions())
+        }
 
     @Test fun changeAr() = shoot("host_change_password", AppLanguage.ARABIC) { HostSignInContent(changing, HostSignInActions()) }
 
@@ -495,10 +504,12 @@ class HostWorkspaceScreenshotTest {
         prefix: String,
         language: AppLanguage,
         dark: Boolean = false,
+        // The shot holds the error sheet (ERR-M1): a second window, which only the whole screen shows.
+        full: Boolean = false,
         content: @Composable () -> Unit,
     ) {
         show(language, dark, content)
-        compose.captureScreenshot("${prefix}_${language.tag}")
+        if (full) compose.captureFullScreen("${prefix}_${language.tag}") else compose.captureScreenshot("${prefix}_${language.tag}")
     }
 
     private fun show(

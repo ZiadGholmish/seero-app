@@ -2,6 +2,7 @@ package eg.seero.feature.guide.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eg.seero.core.common.phone.PhoneNumbers
 import eg.seero.core.common.result.AppError
 import eg.seero.core.common.result.AppResult
 import eg.seero.core.network.ApiErrorCodes
@@ -19,10 +20,43 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Why a send was refused, beyond a field the form itself checks. */
+/** A field of the application, by its path in the request (openapi `GuideApplicationRequest`), in the form's order. */
+internal enum class ApplyField(
+    val path: String,
+) {
+    Years("experienceYears"),
+    Experience("experience"),
+    Regions("regions"),
+    Holder("payout.holderName"),
+    Details("payout.details"),
+    ;
+
+    companion object {
+        /**
+         * The field a refusal's `violations[].field` is about: `regions[2]` is the places, `payout.method` and a bare
+         * `payout` the details (the method chooses what they must look like).
+         */
+        fun of(path: String): ApplyField? =
+            when {
+                path.startsWith(Regions.path) -> Regions
+                path == Holder.path -> Holder
+                path.startsWith(PAYOUT_PATH) -> Details
+                else -> entries.firstOrNull { it.path == path }
+            }
+
+        private const val PAYOUT_PATH = "payout"
+    }
+}
+
+/** Why a send was refused; shown in the error sheet (ERR-M1) until the guide closes it. */
 internal sealed interface ApplyProblem {
     /** CONFLICT `GUIDE_APPLICATION_APPROVED`: staff approved it meanwhile; the page now shows that. */
     data object ApprovedMeanwhile : ApplyProblem
+
+    /** Fields to fix: found by the form on Send, or refused by the server (VALIDATION_FAILED). In the form's order. */
+    data class Invalid(
+        val fields: List<ApplyField>,
+    ) : ApplyProblem
 
     data class Failed(
         val error: AppError,
@@ -47,6 +81,12 @@ internal data class GuideApplyUiState(
     val checked: Boolean = false,
     val saving: Boolean = false,
     val problem: ApplyProblem? = null,
+    /**
+     * Fields the server refused (ERR-M1), marked until the guide changes them. The server names a field only for a
+     * broken shape; a payout value it refuses comes with no `violations`, and is taken to be the payout details: the
+     * form checks every other field by the server's own bounds, so those are the one value it can still refuse.
+     */
+    val refused: Set<ApplyField> = emptySet(),
     /** Sent: the page closes and the guide page says so. */
     val done: Boolean = false,
     val signedOut: Boolean = false,
@@ -59,12 +99,27 @@ internal data class GuideApplyUiState(
     val yearsValue: Int? get() = years.trim().toIntOrNull()?.takeIf { it in 0..ApplicationLimits.MAX_YEARS }
     val experienceLength: Int get() = experience.trim().length
 
-    val yearsInvalid: Boolean get() = checked && yearsValue == null
-    val experienceInvalid: Boolean get() = (checked && experienceLength == 0) || experienceLength > ApplicationLimits.MAX_EXPERIENCE
+    val yearsInvalid: Boolean get() = (checked && yearsValue == null) || ApplyField.Years in refused
+    val experienceInvalid: Boolean
+        get() =
+            (checked && experienceLength == 0) ||
+                experienceLength > ApplicationLimits.MAX_EXPERIENCE ||
+                ApplyField.Experience in refused
     val regionsInvalid: Boolean
-        get() = checked && (regions.isEmpty() || regions.size > ApplicationLimits.MAX_REGIONS)
-    val holderInvalid: Boolean get() = checked && payout.holderInvalid
-    val detailsInvalid: Boolean get() = checked && payout.detailsInvalid
+        get() = (checked && (regions.isEmpty() || regions.size > ApplicationLimits.MAX_REGIONS)) || ApplyField.Regions in refused
+    val holderInvalid: Boolean get() = (checked && payout.holderInvalid) || ApplyField.Holder in refused
+    val detailsInvalid: Boolean get() = (checked && payout.detailsInvalid) || ApplyField.Details in refused
+
+    /** The fields marked now, in the form's order: what the error sheet names. */
+    val invalidFields: List<ApplyField>
+        get() =
+            listOfNotNull(
+                ApplyField.Years.takeIf { yearsInvalid },
+                ApplyField.Experience.takeIf { experienceInvalid },
+                ApplyField.Regions.takeIf { regionsInvalid },
+                ApplyField.Holder.takeIf { holderInvalid },
+                ApplyField.Details.takeIf { detailsInvalid },
+            )
 
     /** Not while a send is out or done, before the application was read, once approved, or signed out. */
     val canSubmit: Boolean get() = !saving && !done && !loading && !approved && !signedOut
@@ -139,24 +194,23 @@ internal class GuideApplyViewModel(
 
     /** Arabic-Indic digits from an Arabic keyboard read as Western ones (the app shows Western digits only). */
     fun setYears(value: String) =
-        edit {
+        edit(ApplyField.Years) {
             copy(
                 years =
-                    value
-                        .map(::westernDigit)
+                    PhoneNumbers
+                        .westernDigits(value)
                         .filter { it in '0'..'9' }
-                        .joinToString("")
                         .take(YEARS_DIGITS),
             )
         }
 
-    fun setExperience(value: String) = edit { copy(experience = value) }
+    fun setExperience(value: String) = edit(ApplyField.Experience) { copy(experience = value) }
 
     fun setRegionDraft(value: String) = edit { copy(regionDraft = value.take(ApplicationLimits.MAX_REGION)) }
 
     /** Adds the typed place; the same place in any case is not added twice (the server drops such duplicates too). */
     fun addRegion() =
-        edit {
+        edit(ApplyField.Regions) {
             val region = regionDraft.trim()
             when {
                 !canAddRegion -> this
@@ -165,13 +219,13 @@ internal class GuideApplyViewModel(
             }
         }
 
-    fun removeRegion(region: String) = edit { copy(regions = regions - region) }
+    fun removeRegion(region: String) = edit(ApplyField.Regions) { copy(regions = regions - region) }
 
-    fun setMethod(method: String) = edit { copy(payout = payout.copy(method = method, details = "")) }
+    fun setMethod(method: String) = edit(ApplyField.Details) { copy(payout = payout.copy(method = method, details = "")) }
 
-    fun setHolder(value: String) = edit { copy(payout = payout.copy(holder = value)) }
+    fun setHolder(value: String) = edit(ApplyField.Holder) { copy(payout = payout.copy(holder = value)) }
 
-    fun setDetails(value: String) = edit { copy(payout = payout.copy(details = value)) }
+    fun setDetails(value: String) = edit(ApplyField.Details) { copy(payout = payout.copy(details = value)) }
 
     fun submit() {
         val before = _uiState.value
@@ -181,7 +235,11 @@ internal class GuideApplyViewModel(
         _uiState.update { it.copy(checked = true, problem = null) }
         val state = _uiState.value
         val years = state.yearsValue
-        if (!state.valid || years == null) return
+        if (!state.valid || years == null) {
+            // Named in the sheet too: the field may be out of view under the keyboard or the sticky Send.
+            _uiState.update { it.copy(problem = ApplyProblem.Invalid(it.invalidFields)) }
+            return
+        }
         val request =
             GuideApplicationRequest(
                 experienceYears = years,
@@ -220,22 +278,56 @@ internal class GuideApplyViewModel(
                 _uiState.update { it.copy(saving = false, problem = ApplyProblem.ApprovedMeanwhile, payout = it.payout.copy(details = "")) }
                 load()
             }
+            api?.code == ApiErrorCodes.VALIDATION_FAILED && fieldsOf(api) != null -> {
+                // Branch on the code; the server's message is never read. No field named: the payout details (see refused).
+                val fields = checkNotNull(fieldsOf(api))
+                _uiState.update {
+                    val refused = it.refused + fields
+                    it.copy(
+                        saving = false,
+                        refused = refused,
+                        problem =
+                            ApplyProblem.Invalid(
+                                ApplyField.entries.filter { f ->
+                                    f in refused
+                                },
+                            ),
+                    )
+                }
+            }
             else -> _uiState.update { it.copy(saving = false, problem = ApplyProblem.Failed(error)) }
         }
     }
 
-    private fun edit(change: GuideApplyUiState.() -> GuideApplyUiState) =
-        _uiState.update { if (it.saving || it.done) it else it.change().copy(problem = null) }
+    /**
+     * The form's fields a VALIDATION_FAILED is about: those its `violations` name, or with none the payout details (see
+     * [GuideApplyUiState.refused]). Null when it names only paths the form has no field for, or names none but has a
+     * `reason` (the server's mapping of an unexpected 4xx or a too-large body, not a payout rule): then it is shown as
+     * it is.
+     */
+    private fun fieldsOf(api: AppError.Api): List<ApplyField>? =
+        if (api.violatedFields.isEmpty()) {
+            if (api.reason == null) listOf(ApplyField.Details) else null
+        } else {
+            api.violatedFields
+                .mapNotNull(ApplyField::of)
+                .distinct()
+                .ifEmpty { null }
+        }
+
+    /** The error sheet was closed (OK, a swipe, Back). */
+    fun dismissProblem() = _uiState.update { it.copy(problem = null) }
+
+    /** An edit to [field] takes back the server's refusal of it: the value is not the one refused any more. */
+    private fun edit(
+        field: ApplyField? = null,
+        change: GuideApplyUiState.() -> GuideApplyUiState,
+    ) = _uiState.update {
+        if (it.saving || it.done) it else it.change().copy(problem = null, refused = it.refused - setOfNotNull(field))
+    }
 
     private companion object {
         /** 0–60: two digits are enough. */
         const val YEARS_DIGITS = 2
     }
 }
-
-private fun westernDigit(c: Char): Char =
-    when (c) {
-        in '٠'..'٩' -> '0' + (c - '٠')
-        in '۰'..'۹' -> '0' + (c - '۰')
-        else -> c
-    }

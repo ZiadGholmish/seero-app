@@ -24,8 +24,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,14 +41,19 @@ import eg.seero.core.designsystem.components.SeeroLoadingView
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
 import eg.seero.core.localization.generated.resources.edit_saving
+import eg.seero.core.localization.generated.resources.error_title_validation
+import eg.seero.core.localization.generated.resources.error_validation
 import eg.seero.core.localization.generated.resources.guide_payout_cancel
 import eg.seero.core.localization.generated.resources.guide_payout_change
 import eg.seero.core.localization.generated.resources.guide_payout_current
@@ -62,13 +69,15 @@ import eg.seero.core.localization.isRetryable
 import eg.seero.core.localization.localizedMessage
 import eg.seero.feature.guide.model.GuidePayoutDto
 import eg.seero.feature.guide.model.PayoutMethod
-import eg.seero.feature.guide.presentation.components.GuideErrorLine
 import eg.seero.feature.guide.presentation.components.GuideSnackbarHost
 import eg.seero.feature.guide.presentation.components.GuideSuspendedView
 import eg.seero.feature.guide.presentation.components.GuideTopBar
 import eg.seero.feature.guide.presentation.components.PayoutFields
 import eg.seero.feature.guide.presentation.components.PayoutFieldsActions
+import eg.seero.feature.guide.presentation.components.PayoutFieldsFocus
 import eg.seero.feature.guide.presentation.components.PayoutFieldsState
+import eg.seero.feature.guide.presentation.components.payoutDetailsFix
+import eg.seero.feature.guide.presentation.components.payoutHolderFix
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -97,6 +106,7 @@ internal fun GuidePayoutScreen(
                 payout = PayoutFieldsActions(viewModel::setMethod, viewModel::setHolder, viewModel::setDetails),
                 onSave = viewModel::save,
                 onSavedShown = viewModel::savedShown,
+                onDismissProblem = viewModel::dismissProblem,
             ),
     )
 }
@@ -109,7 +119,28 @@ internal class GuidePayoutActions(
     val payout: PayoutFieldsActions = PayoutFieldsActions(),
     val onSave: () -> Unit = {},
     val onSavedShown: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
 )
+
+/** What the error sheet says on a failed save (ERR-M1), or null: the fields to fix with their format, or the error. */
+@Composable
+internal fun payoutProblemSheet(
+    state: GuidePayoutUiState,
+    onDismiss: () -> Unit,
+): SeeroErrorSheet.Props? {
+    val invalid = state.invalid
+    val failure = state.failure
+    return when {
+        invalid != null ->
+            SeeroErrorSheet.Props(
+                error = ErrorText(Res.string.error_title_validation, Res.string.error_validation),
+                onDismiss = onDismiss,
+                fixes = invalid.map { if (it == PayoutField.Holder) payoutHolderFix() else payoutDetailsFix(state.form.method) },
+            )
+        failure != null -> SeeroErrorSheet.Props(error = failure.errorText(), onDismiss = onDismiss)
+        else -> null
+    }
+}
 
 /** Stateless, for the screenshot tests. */
 @Composable
@@ -129,7 +160,26 @@ internal fun GuidePayoutContent(
             }
         }
     }
+    val focus = remember { PayoutFieldsFocus() }
+    // The field the sheet named, focused once the sheet has gone (a focus asked for under its window would not land).
+    var focusAfter by remember { mutableStateOf<PayoutField?>(null) }
+    val problemOpen = state.failure != null || state.invalid != null
+    LaunchedEffect(focusAfter, problemOpen, state.editing) {
+        val field = focusAfter ?: return@LaunchedEffect
+        if (problemOpen) return@LaunchedEffect
+        if (state.editing) (if (field == PayoutField.Holder) focus.holder else focus.details).requestFocus()
+        focusAfter = null
+    }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        payoutProblemSheet(state, actions.onDismissProblem)?.let { props ->
+            SeeroErrorSheet(
+                props =
+                    props.copy(onDismiss = {
+                        focusAfter = state.invalid?.firstOrNull()
+                        actions.onDismissProblem()
+                    }),
+            )
+        }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
             GuideTopBar(stringResource(Res.string.guide_payout_title), actions.onBack)
             val loadError = state.loadError
@@ -145,7 +195,7 @@ internal fun GuidePayoutContent(
                             onRetry = if (loadError.isRetryable) actions.onRetry else null,
                         )
                     }
-                else -> Page(state, actions)
+                else -> Page(state, actions, focus)
             }
         }
         GuideSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -156,6 +206,7 @@ internal fun GuidePayoutContent(
 private fun ColumnScope.Page(
     state: GuidePayoutUiState,
     actions: GuidePayoutActions,
+    focus: PayoutFieldsFocus,
 ) {
     Column(
         modifier =
@@ -186,8 +237,8 @@ private fun ColumnScope.Page(
             PayoutFields(
                 state = PayoutFieldsState(state.form, state.holderInvalid, state.detailsInvalid, enabled = !state.saving),
                 actions = actions.payout,
+                focus = focus,
             )
-            state.failure?.let { GuideErrorLine(it.localizedMessage()) }
         }
     }
     if (state.editing) {

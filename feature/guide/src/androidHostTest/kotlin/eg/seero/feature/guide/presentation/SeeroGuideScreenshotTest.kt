@@ -1,27 +1,34 @@
 package eg.seero.feature.guide.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import eg.seero.core.common.locale.AppLanguage
 import eg.seero.core.designsystem.components.SeeroBottomSheetContent
+import eg.seero.core.designsystem.error.SeeroErrorSheetContent
 import eg.seero.core.designsystem.theme.SeeroLocale
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.localization.ProvideAppLanguage
 import eg.seero.core.testing.captureScreenshot
 import eg.seero.feature.guide.data.FakeGuideRepository
+import eg.seero.feature.guide.data.SAMPLE_IBAN
 import eg.seero.feature.guide.data.sampleApplication
 import eg.seero.feature.guide.data.sampleEarnings
 import eg.seero.feature.guide.data.samplePayout
 import eg.seero.feature.guide.model.GuideEarningsDto
 import eg.seero.feature.guide.model.PayoutMethod
 import eg.seero.feature.guide.model.SeeroGuideStatus
+import eg.seero.feature.guide.presentation.components.PAYOUT_DETAILS_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,6 +123,35 @@ class SeeroGuideScreenshotTest {
 
     @Test fun earningsEmptyEnglish() = earnings("guide_earnings_empty", AppLanguage.ENGLISH, emptyEarnings())
 
+    // ---------- ERR-M1: a refused application (the dev incident: VALIDATION_FAILED naming no field) ----------
+
+    @Test fun applyRefusedPayoutArabic() =
+        apply("guide_apply_refused_payout", AppLanguage.ARABIC, refusedPayout(arabic = true), PAYOUT_DETAILS_TAG)
+
+    @Test fun applyRefusedPayoutEnglish() =
+        apply("guide_apply_refused_payout", AppLanguage.ENGLISH, refusedPayout(arabic = false), PAYOUT_DETAILS_TAG)
+
+    @Test fun applyRefusedSheetArabic() = applySheet("guide_apply_refused_sheet", AppLanguage.ARABIC, SeeroThemeName.LakeBurullus)
+
+    @Test fun applyRefusedSheetEnglish() = applySheet("guide_apply_refused_sheet", AppLanguage.ENGLISH, SeeroThemeName.LakeBurullus)
+
+    @Test fun applyRefusedSheetDarkArabic() = applySheet("guide_apply_refused_sheet_dark", AppLanguage.ARABIC, SeeroThemeName.Dark)
+
+    @Test fun applyRefusedSheetDarkEnglish() = applySheet("guide_apply_refused_sheet_dark", AppLanguage.ENGLISH, SeeroThemeName.Dark)
+
+    /** Approved while the guide was sending: good news in the same sheet, with the check, not the red disc. */
+    @Test fun applyApprovedMeanwhileSheetArabic() =
+        applySheet("guide_apply_approved_meanwhile_sheet", AppLanguage.ARABIC, SeeroThemeName.LakeBurullus, ApplyProblem.ApprovedMeanwhile)
+
+    @Test fun applyApprovedMeanwhileSheetEnglish() =
+        applySheet("guide_apply_approved_meanwhile_sheet", AppLanguage.ENGLISH, SeeroThemeName.LakeBurullus, ApplyProblem.ApprovedMeanwhile)
+
+    @Test fun applyApprovedMeanwhileSheetDarkArabic() =
+        applySheet("guide_apply_approved_meanwhile_sheet_dark", AppLanguage.ARABIC, SeeroThemeName.Dark, ApplyProblem.ApprovedMeanwhile)
+
+    @Test fun applyApprovedMeanwhileSheetDarkEnglish() =
+        applySheet("guide_apply_approved_meanwhile_sheet_dark", AppLanguage.ENGLISH, SeeroThemeName.Dark, ApplyProblem.ApprovedMeanwhile)
+
     // ---------- The sheet when accepting needs payout details ----------
 
     @Test fun payoutNeededSheetArabic() = payoutNeededSheet(AppLanguage.ARABIC)
@@ -135,6 +171,29 @@ class SeeroGuideScreenshotTest {
         )
 
     private fun errors() = GuideApplyUiState(loading = false, languages = listOf("ar"), checked = true)
+
+    /** Sent, refused, the sheet closed: the payout details marked, scrolled into view by the focus on the device. */
+    private fun refusedPayout(arabic: Boolean) =
+        newForm(
+            arabic,
+        ).copy(checked = true, refused = setOf(ApplyField.Details), payout = newForm(arabic).payout.copy(details = SAMPLE_IBAN))
+
+    private fun applySheet(
+        prefix: String,
+        language: AppLanguage,
+        theme: SeeroThemeName,
+        problem: ApplyProblem = ApplyProblem.Invalid(listOf(ApplyField.Details)),
+    ) {
+        val state = refusedPayout(arabic = language == AppLanguage.ARABIC).copy(problem = problem)
+        compose.setContent {
+            Themed(language, theme) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    applyProblemSheet(state, onDismiss = {})?.let { SeeroErrorSheetContent(it) }
+                }
+            }
+        }
+        compose.captureScreenshot("${prefix}_${language.tag}")
+    }
 
     private fun rejected(arabic: Boolean) =
         newForm(arabic).copy(
@@ -179,8 +238,10 @@ class SeeroGuideScreenshotTest {
         prefix: String,
         language: AppLanguage,
         state: GuideApplyUiState,
+        scrollTo: String? = null,
     ) {
         compose.setContent { Themed(language) { GuideApplyContent(state, GuideApplyActions()) } }
+        scrollTo?.let { compose.onNodeWithTag(it).performScrollTo() }
         compose.captureScreenshot("${prefix}_${language.tag}")
     }
 

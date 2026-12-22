@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eg.seero.core.common.result.AppError
 import eg.seero.core.common.result.AppResult
+import eg.seero.core.network.ApiErrorCodes
 import eg.seero.feature.guide.data.SeeroGuideRepository
 import eg.seero.feature.guide.model.GuidePayoutDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,12 +26,22 @@ internal data class GuidePayoutUiState(
     val checked: Boolean = false,
     val saving: Boolean = false,
     val failure: AppError? = null,
+    /** Fields to fix, shown in the error sheet (ERR-M1) until it is closed: found on Save, or refused by the server. */
+    val invalid: List<PayoutField>? = null,
+    /**
+     * Fields the server refused, marked until changed. A refused value comes with no `violations` (a domain rule), and is
+     * taken to be the details: the form checks the name by the server's own bound.
+     */
+    val refused: Set<PayoutField> = emptySet(),
     /** Saved: the page says so once, in its snackbar. */
     val saved: Boolean = false,
     val signedOut: Boolean = false,
 ) {
-    val holderInvalid: Boolean get() = checked && form.holderInvalid
-    val detailsInvalid: Boolean get() = checked && form.detailsInvalid
+    val holderInvalid: Boolean get() = (checked && form.holderInvalid) || PayoutField.Holder in refused
+    val detailsInvalid: Boolean get() = (checked && form.detailsInvalid) || PayoutField.Details in refused
+
+    val invalidFields: List<PayoutField>
+        get() = listOfNotNull(PayoutField.Holder.takeIf { holderInvalid }, PayoutField.Details.takeIf { detailsInvalid })
 }
 
 /**
@@ -91,6 +102,7 @@ internal class GuidePayoutViewModel(
                 editing = true,
                 checked = false,
                 failure = null,
+                refused = emptySet(),
                 form = current?.let { PayoutForm(method = it.method, holder = it.holderName) } ?: PayoutForm(),
             )
         }
@@ -101,24 +113,27 @@ internal class GuidePayoutViewModel(
             if (it.current != null &&
                 !it.saving
             ) {
-                it.copy(editing = false, form = PayoutForm(), failure = null)
+                it.copy(editing = false, form = PayoutForm(), failure = null, refused = emptySet())
             } else {
                 it
             }
         }
 
-    fun setMethod(method: String) = edit { copy(method = method, details = "") }
+    fun setMethod(method: String) = edit(PayoutField.Details) { copy(method = method, details = "") }
 
-    fun setHolder(value: String) = edit { copy(holder = value) }
+    fun setHolder(value: String) = edit(PayoutField.Holder) { copy(holder = value) }
 
-    fun setDetails(value: String) = edit { copy(details = value) }
+    fun setDetails(value: String) = edit(PayoutField.Details) { copy(details = value) }
 
     fun save() {
         val before = _uiState.value
         if (before.saving || !before.editing || before.signedOut) return
-        _uiState.update { it.copy(checked = true, failure = null) }
+        _uiState.update { it.copy(checked = true, failure = null, invalid = null) }
         val form = _uiState.value.form
-        if (!form.valid) return
+        if (!form.valid) {
+            _uiState.update { it.copy(invalid = it.invalidFields) }
+            return
+        }
         _uiState.update { it.copy(saving = true) }
         val signIn = repository.currentSignIn
         viewModelScope.launch {
@@ -131,20 +146,46 @@ internal class GuidePayoutViewModel(
                     }
                 is AppResult.Failure ->
                     _uiState.update {
-                        if (result.error.isGuideSuspended) {
-                            it.copy(saving = false, suspended = true, form = PayoutForm())
-                        } else {
-                            it.copy(saving = false, failure = result.error)
+                        val api = result.error as? AppError.Api
+                        when {
+                            result.error.isGuideSuspended -> it.copy(saving = false, suspended = true, form = PayoutForm())
+                            // Branch on the code, never the message. No field named: the details (see refused).
+                            api?.code == ApiErrorCodes.VALIDATION_FAILED && refusedFields(api) != null -> {
+                                val refused = it.refused + checkNotNull(refusedFields(api))
+                                it.copy(saving = false, refused = refused, invalid = PayoutField.entries.filter { f -> f in refused })
+                            }
+                            else -> it.copy(saving = false, failure = result.error)
                         }
                     }
             }
         }
     }
 
+    /**
+     * The fields a VALIDATION_FAILED is about: those its `violations` name, or with none (and no `reason`) the details.
+     * Null when it names only paths the page has no field for, or carries a `reason` (an unexpected 4xx or a too-large
+     * body, not a payout rule): then it is shown as it is. The application page decides the same way.
+     */
+    private fun refusedFields(api: AppError.Api): List<PayoutField>? =
+        if (api.violatedFields.isEmpty()) {
+            if (api.reason == null) listOf(PayoutField.Details) else null
+        } else {
+            api.violatedFields
+                .mapNotNull(PayoutField::of)
+                .distinct()
+                .ifEmpty { null }
+        }
+
     fun savedShown() = _uiState.update { it.copy(saved = false) }
 
-    private fun edit(change: PayoutForm.() -> PayoutForm) =
-        _uiState.update {
-            if (it.saving) it else it.copy(form = it.form.change(), failure = null)
-        }
+    /** The error sheet was closed. */
+    fun dismissProblem() = _uiState.update { it.copy(failure = null, invalid = null) }
+
+    /** An edit to [field] takes back the server's refusal of it. */
+    private fun edit(
+        field: PayoutField,
+        change: PayoutForm.() -> PayoutForm,
+    ) = _uiState.update {
+        if (it.saving) it else it.copy(form = it.form.change(), failure = null, invalid = null, refused = it.refused - field)
+    }
 }

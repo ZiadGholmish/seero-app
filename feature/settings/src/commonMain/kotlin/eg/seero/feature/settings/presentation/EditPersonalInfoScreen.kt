@@ -29,9 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,10 +40,12 @@ import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.SeeroSkeleton
 import eg.seero.core.designsystem.components.SeeroSkeletonBlock
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.account_name_invalid
 import eg.seero.core.localization.generated.resources.account_phone_help
@@ -93,6 +93,7 @@ internal fun EditPersonalInfoScreen(
                 onPhone = viewModel::setPhone,
                 onSave = viewModel::save,
                 onRetry = viewModel::load,
+                onDismissError = viewModel::dismissSaveError,
             ),
     )
 }
@@ -103,6 +104,7 @@ internal class EditPersonalInfoActions(
     val onPhone: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
 )
 
 /** Stateless, for the screenshot tests. */
@@ -249,13 +251,9 @@ private fun Form(
                 color = c.onSecondaryContainer,
             )
         }
+        // A refused save is told in the error sheet (ERR-M1); the phone's own mark stays on its field.
         state.saveError?.let { error ->
-            Text(
-                text = error.localizedMessage(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.onErrorContainer,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-            )
+            SeeroErrorSheet(props = SeeroErrorSheet.Props(error = error.errorText(), onDismiss = actions.onDismissError))
         }
     }
 }

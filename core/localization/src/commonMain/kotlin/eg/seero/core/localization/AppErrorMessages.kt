@@ -1,6 +1,7 @@
 package eg.seero.core.localization
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import eg.seero.core.common.result.AppError
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.error_account_unauthorized
@@ -10,9 +11,19 @@ import eg.seero.core.localization.generated.resources.error_hold_blocked
 import eg.seero.core.localization.generated.resources.error_hold_expired
 import eg.seero.core.localization.generated.resources.error_network
 import eg.seero.core.localization.generated.resources.error_no_seats_available
+import eg.seero.core.localization.generated.resources.error_offline_body
+import eg.seero.core.localization.generated.resources.error_offline_title
 import eg.seero.core.localization.generated.resources.error_payment_declined
 import eg.seero.core.localization.generated.resources.error_rate_limited
 import eg.seero.core.localization.generated.resources.error_timeout
+import eg.seero.core.localization.generated.resources.error_title_booking
+import eg.seero.core.localization.generated.resources.error_title_generic
+import eg.seero.core.localization.generated.resources.error_title_payment
+import eg.seero.core.localization.generated.resources.error_title_rate_limited
+import eg.seero.core.localization.generated.resources.error_title_signed_out
+import eg.seero.core.localization.generated.resources.error_title_timeout
+import eg.seero.core.localization.generated.resources.error_title_update
+import eg.seero.core.localization.generated.resources.error_title_validation
 import eg.seero.core.localization.generated.resources.error_upgrade_required
 import eg.seero.core.localization.generated.resources.error_validation
 import org.jetbrains.compose.resources.StringResource
@@ -58,6 +69,51 @@ fun AppError.messageRes(): StringResource =
             }
         is AppError.Serialization -> Res.string.error_generic
         is AppError.Unknown -> Res.string.error_generic
+    }
+
+/**
+ * What the error sheet (`SeeroErrorSheet`, core:designsystem; ERR-M1) says: a short [title], the plain [message], and
+ * whether the picture is the no-connection one ([offline]). Resources, not text, so the app-wide host can keep one
+ * across a language switch and resolve it in the current language. Also built by hand for a failure that is not an
+ * [AppError] (a photo the phone cannot read).
+ */
+@Immutable
+data class ErrorText(
+    val title: StringResource,
+    val message: StringResource,
+    val offline: Boolean = false,
+)
+
+/**
+ * The sheet's words for this error: [titleRes] over [messageRes], both picked by code, never by the server's message.
+ * Offline, the message is what to check (the title already says "No connection").
+ */
+fun AppError.errorText(): ErrorText =
+    ErrorText(
+        title = titleRes(),
+        message = if (isOffline) Res.string.error_offline_body else messageRes(),
+        offline = isOffline,
+    )
+
+/**
+ * The sheet's title: what happened, in a few words, grouped by what the person can do about it (wait, fix a field,
+ * pick again, pay again). An unknown code gets the generic one, as [messageRes] does.
+ */
+fun AppError.titleRes(): StringResource =
+    when (this) {
+        AppError.Network -> Res.string.error_offline_title
+        AppError.Timeout -> Res.string.error_title_timeout
+        is AppError.Api ->
+            when (code) {
+                VALIDATION_FAILED -> Res.string.error_title_validation
+                HOLD_EXPIRED, NO_SEATS_AVAILABLE, DEPARTURE_NOT_OPEN, HOLD_BLOCKED -> Res.string.error_title_booking
+                PAYMENT_DECLINED -> Res.string.error_title_payment
+                RATE_LIMITED -> Res.string.error_title_rate_limited
+                UNAUTHORIZED -> Res.string.error_title_signed_out
+                UPGRADE_REQUIRED -> Res.string.error_title_update
+                else -> Res.string.error_title_generic
+            }
+        is AppError.Serialization, is AppError.Unknown -> Res.string.error_title_generic
     }
 
 // Mirrors core:network's ApiErrorCodes; see messageRes. Every literal added here needs a

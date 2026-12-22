@@ -38,7 +38,8 @@ import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.SeeroProviderMark
 import eg.seero.core.designsystem.components.SeeroSignInButton
 import eg.seero.core.designsystem.components.SeeroStepper
-import eg.seero.core.designsystem.error.SeeroErrorSnackbar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
+import eg.seero.core.designsystem.error.SeeroErrorSheetContent
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroElevation
@@ -48,6 +49,7 @@ import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.SeeroThemeName
 import eg.seero.core.designsystem.theme.seeroShadow
+import eg.seero.core.localization.ErrorText
 import eg.seero.core.localization.ProvideAppLanguage
 import eg.seero.core.localization.generated.resources.auth_continue_apple
 import eg.seero.core.localization.generated.resources.auth_continue_google
@@ -57,7 +59,18 @@ import eg.seero.core.localization.generated.resources.auth_delete_confirm
 import eg.seero.core.localization.generated.resources.auth_delete_title
 import eg.seero.core.localization.generated.resources.booking_confirm
 import eg.seero.core.localization.generated.resources.booking_hold_label
+import eg.seero.core.localization.generated.resources.error_network
 import eg.seero.core.localization.generated.resources.error_no_seats_available
+import eg.seero.core.localization.generated.resources.error_offline_title
+import eg.seero.core.localization.generated.resources.error_title_booking
+import eg.seero.core.localization.generated.resources.error_title_validation
+import eg.seero.core.localization.generated.resources.error_validation
+import eg.seero.core.localization.generated.resources.guide_payout_holder
+import eg.seero.core.localization.generated.resources.guide_payout_holder_invalid
+import eg.seero.core.localization.generated.resources.guide_payout_iban
+import eg.seero.core.localization.generated.resources.guide_payout_iban_invalid
+import eg.seero.core.localization.generated.resources.guide_payout_instapay
+import eg.seero.core.localization.generated.resources.guide_payout_instapay_invalid
 import eg.seero.core.localization.generated.resources.nav_item_upcoming
 import eg.seero.core.localization.generated.resources.tab_home
 import eg.seero.core.localization.generated.resources.tab_hosts
@@ -312,11 +325,69 @@ class DesignSystemScreenshotTest {
             )
         }
 
+    /** ERR-M1: the error sheet, a failure with only a message and a refused form that names its field. */
     @Test
-    fun errorSnackbar() =
-        snapEach(perLanguage("error_snackbar")) {
-            SeeroErrorSnackbar(L10n.string.error_no_seats_available)
-        }
+    fun errorSheet() = snapEach(perLanguage("error_sheet")) { ErrorSheets() }
+
+    @Test
+    fun errorSheetDark() = snapEach(perLanguage("error_sheet_dark"), theme = SeeroThemeName.Dark) { ErrorSheets() }
+
+    /** The no-connection picture and a long, two-field list, the fields as a guide's application names them. */
+    @Test
+    fun errorSheetOffline() = snapEach(perLanguage("error_sheet_offline")) { OfflineErrorSheet() }
+
+    @Test
+    fun errorSheetOfflineDark() = snapEach(perLanguage("error_sheet_offline_dark"), theme = SeeroThemeName.Dark) { OfflineErrorSheet() }
+
+    @Composable
+    private fun ErrorSheets() {
+        SeeroErrorSheetContent(
+            SeeroErrorSheet.Props(
+                error = ErrorText(L10n.string.error_title_booking, L10n.string.error_no_seats_available),
+                onDismiss = {},
+            ),
+        )
+        SeeroErrorSheetContent(
+            SeeroErrorSheet.Props(
+                error = ErrorText(L10n.string.error_title_validation, L10n.string.error_validation),
+                onDismiss = {},
+                fixes =
+                    listOf(
+                        SeeroErrorSheet.Fix(
+                            stringResource(L10n.string.guide_payout_iban),
+                            stringResource(L10n.string.guide_payout_iban_invalid),
+                        ),
+                    ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun OfflineErrorSheet() {
+        SeeroErrorSheetContent(
+            SeeroErrorSheet.Props(
+                error = ErrorText(L10n.string.error_offline_title, L10n.string.error_network, offline = true),
+                onDismiss = {},
+            ),
+        )
+        SeeroErrorSheetContent(
+            SeeroErrorSheet.Props(
+                error = ErrorText(L10n.string.error_title_validation, L10n.string.error_validation),
+                onDismiss = {},
+                fixes =
+                    listOf(
+                        SeeroErrorSheet.Fix(
+                            stringResource(L10n.string.guide_payout_holder),
+                            stringResource(L10n.string.guide_payout_holder_invalid, HOLDER_MAX),
+                        ),
+                        SeeroErrorSheet.Fix(
+                            stringResource(L10n.string.guide_payout_instapay),
+                            stringResource(L10n.string.guide_payout_instapay_invalid),
+                        ),
+                    ),
+            ),
+        )
+    }
 
     /**
      * HighContrast: every `level1..3` surface swaps its shadow for a 1dp ink outline, drawn by
@@ -396,6 +467,9 @@ class DesignSystemScreenshotTest {
 
     private companion object {
         const val LARGE_FONT_SCALE = 2f
+
+        /** The payout holder's limit, as feature:guide's ApplicationLimits. */
+        const val HOLDER_MAX = 80
 
         /** The tab the bars draw a count on: My trips, its booked trips still ahead (MV-M15). */
         const val BADGED = 3

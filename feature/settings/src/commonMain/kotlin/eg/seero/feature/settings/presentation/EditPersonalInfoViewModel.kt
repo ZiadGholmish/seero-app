@@ -102,4 +102,7 @@ internal class EditPersonalInfoViewModel(
             }
         }
     }
+
+    /** The error sheet was closed (ERR-M1). */
+    fun dismissSaveError() = _uiState.update { it.copy(saveError = null) }
 }

@@ -30,6 +30,7 @@ import eg.seero.core.designsystem.components.SeeroLoadingView
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.StickyActionBar
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
@@ -55,8 +56,6 @@ import eg.seero.core.localization.generated.resources.guide_form_edit_title
 import eg.seero.core.localization.generated.resources.guide_form_intro
 import eg.seero.core.localization.generated.resources.guide_languages_invalid
 import eg.seero.core.localization.generated.resources.guide_name_invalid
-import eg.seero.core.localization.generated.resources.guide_not_allowed
-import eg.seero.core.localization.generated.resources.guide_suspended_title
 import eg.seero.core.localization.generated.resources.guide_title
 import eg.seero.core.localization.isOffline
 import eg.seero.core.localization.isRetryable
@@ -66,6 +65,7 @@ import eg.seero.feature.guide.model.GuideLimits
 import eg.seero.feature.guide.presentation.components.GuideErrorLine
 import eg.seero.feature.guide.presentation.components.GuideTopBar
 import eg.seero.feature.guide.presentation.components.LanguageChips
+import eg.seero.feature.guide.presentation.components.guideProblemSheet
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -91,6 +91,7 @@ internal fun GuideFormScreen(
                 onBio = viewModel::setBio,
                 onSave = viewModel::save,
                 onRetry = viewModel::load,
+                onDismissProblem = viewModel::dismissProblem,
             ),
     )
 }
@@ -104,6 +105,7 @@ internal class GuideFormActions(
     val onBio: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
 )
 
 /** Stateless, for the screenshot tests: Edit personal info's layout, the save in the sticky bar. */
@@ -256,12 +258,7 @@ private fun Form(
                     testTag = FORM_BIO_TAG,
                 ),
         )
-        when (val problem = state.problem) {
-            null -> Unit
-            GuideFormProblem.NotAllowed -> GuideErrorLine(stringResource(Res.string.guide_not_allowed))
-            GuideFormProblem.Suspended -> GuideErrorLine(stringResource(Res.string.guide_suspended_title))
-            is GuideFormProblem.Failed -> GuideErrorLine(problem.error.localizedMessage())
-        }
+        guideProblemSheet(state.problem, actions.onDismissProblem)?.let { SeeroErrorSheet(props = it) }
     }
 }
 

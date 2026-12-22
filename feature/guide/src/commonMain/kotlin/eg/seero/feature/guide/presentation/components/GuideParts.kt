@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import eg.seero.core.designsystem.components.SeeroFilterChip
+import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroAlpha
@@ -40,8 +41,11 @@ import eg.seero.core.designsystem.theme.SeeroBorder
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.localization.ErrorText
+import eg.seero.core.localization.errorText
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_back
+import eg.seero.core.localization.generated.resources.error_title_generic
 import eg.seero.core.localization.generated.resources.guide_days_count
 import eg.seero.core.localization.generated.resources.guide_days_marked_a11y
 import eg.seero.core.localization.generated.resources.guide_days_next_month
@@ -55,7 +59,11 @@ import eg.seero.core.localization.generated.resources.guide_lang_fr
 import eg.seero.core.localization.generated.resources.guide_lang_it
 import eg.seero.core.localization.generated.resources.guide_lang_ru
 import eg.seero.core.localization.generated.resources.guide_lang_zh
+import eg.seero.core.localization.generated.resources.guide_not_allowed
+import eg.seero.core.localization.generated.resources.guide_suspended_body
+import eg.seero.core.localization.generated.resources.guide_suspended_title
 import eg.seero.core.localization.generated.resources.weekdays_narrow
+import eg.seero.feature.guide.presentation.GuideFormProblem
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -95,7 +103,28 @@ internal fun GuideTopBar(
     }
 }
 
-/** A failure under a form, read out at once. */
+/**
+ * What the error sheet says for a refused profile or days save (ERR-M1), or null with none: a host's or staff account
+ * that is never a guide, a paused profile, or the error by its code.
+ */
+@Composable
+internal fun guideProblemSheet(
+    problem: GuideFormProblem?,
+    onDismiss: () -> Unit,
+): SeeroErrorSheet.Props? =
+    when (problem) {
+        null -> null
+        GuideFormProblem.NotAllowed ->
+            SeeroErrorSheet.Props(error = ErrorText(Res.string.error_title_generic, Res.string.guide_not_allowed), onDismiss = onDismiss)
+        GuideFormProblem.Suspended ->
+            SeeroErrorSheet.Props(
+                error = ErrorText(Res.string.guide_suspended_title, Res.string.guide_suspended_body),
+                onDismiss = onDismiss,
+            )
+        is GuideFormProblem.Failed -> SeeroErrorSheet.Props(error = problem.error.errorText(), onDismiss = onDismiss)
+    }
+
+/** A field's mark under a group with no box of its own (the places), read out at once. */
 @Composable
 internal fun GuideErrorLine(text: String) {
     Text(
