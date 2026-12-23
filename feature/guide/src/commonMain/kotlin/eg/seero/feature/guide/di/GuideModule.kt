@@ -14,6 +14,7 @@ import eg.seero.feature.guide.presentation.GuideDaysViewModel
 import eg.seero.feature.guide.presentation.GuideDepartureViewModel
 import eg.seero.feature.guide.presentation.GuideEarningsViewModel
 import eg.seero.feature.guide.presentation.GuideFormViewModel
+import eg.seero.feature.guide.presentation.GuideIdCheckViewModel
 import eg.seero.feature.guide.presentation.GuidePayoutViewModel
 import eg.seero.feature.guide.presentation.GuideScanViewModel
 import eg.seero.feature.guide.presentation.GuideViewModel
@@ -39,4 +40,6 @@ val guideModule =
         viewModel { GuideApplyViewModel(get(), get()) }
         viewModel { GuidePayoutViewModel(get()) }
         viewModel { GuideEarningsViewModel(get()) }
+        // MGV-M1: the ID photos for staff's check, on the same sign-in.
+        viewModel { GuideIdCheckViewModel(get()) }
     }

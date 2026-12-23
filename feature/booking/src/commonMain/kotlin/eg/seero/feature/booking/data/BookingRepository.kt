@@ -21,13 +21,16 @@ import eg.seero.feature.booking.model.BookingCancellationQuoteDto
 import eg.seero.feature.booking.model.BookingDateChangeOptionsDto
 import eg.seero.feature.booking.model.BookingDepartureDto
 import eg.seero.feature.booking.model.BookingDto
+import eg.seero.feature.booking.model.BookingGuideDto
 import eg.seero.feature.booking.model.BookingTripDto
 import eg.seero.feature.booking.model.ChangeBookingDateRequest
+import eg.seero.feature.booking.model.GuideReportReceiptDto
 import eg.seero.feature.booking.model.HeldSeatsDto
 import eg.seero.feature.booking.model.PaymentStartedDto
 import eg.seero.feature.booking.model.PlaceHoldRequest
 import eg.seero.feature.booking.model.PromoPreviewDto
 import eg.seero.feature.booking.model.PromoPreviewRequest
+import eg.seero.feature.booking.model.ReportBookingGuideRequest
 import eg.seero.feature.booking.model.StartPaymentRequest
 import eg.seero.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.StateFlow
@@ -144,6 +147,15 @@ internal interface BookingRepository {
         departureId: String,
         date: LocalDate?,
     ): AppResult<BookingDto>
+
+    /** `listMyBookingGuides` (MGV-M1): who guided [ref]'s date, once it has ended. Nothing is kept on the phone. */
+    suspend fun bookingGuides(ref: String): AppResult<List<BookingGuideDto>>
+
+    /** `reportMyBookingGuide` (MGV-M1): a report about one of [bookingGuides], read by Seero's staff only. */
+    suspend fun reportGuide(
+        ref: String,
+        request: ReportBookingGuideRequest,
+    ): AppResult<GuideReportReceiptDto>
 
     /** Whether someone is signed in (M3-M1: paying needs a customer's token); the checkout fills the payer's name from it. */
     val session: StateFlow<SessionState>
@@ -410,6 +422,13 @@ internal class DefaultBookingRepository(
     }
 
     override suspend fun dateChangeOptions(ref: String): AppResult<BookingDateChangeOptionsDto> = api.dateChangeOptions(ref)
+
+    override suspend fun bookingGuides(ref: String): AppResult<List<BookingGuideDto>> = api.bookingGuides(ref)
+
+    override suspend fun reportGuide(
+        ref: String,
+        request: ReportBookingGuideRequest,
+    ): AppResult<GuideReportReceiptDto> = api.reportGuide(ref, request)
 
     override suspend fun changeDate(
         ref: String,

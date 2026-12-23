@@ -130,6 +130,13 @@ internal data class HostDepartureDto(
      * taken off the trip), each with this date's time there and the server's counts. Empty on a trip without pickups.
      */
     val pickups: List<HostDeparturePickupDto> = emptyList(),
+    /** Since MGP-B3: the date's last Cairo day (`date` + the trip's nights). Null from an older server. */
+    val lastDay: String? = null,
+    /**
+     * Since MGP-B3: the trip is back (its return time on [lastDay] has passed), so its guide may be rated and reported.
+     * Null from an older server: the app then judges by the day (HostGuideRules).
+     */
+    val ended: Boolean? = null,
 )
 
 /** openapi `HostDeparturePickup` (MK-B1): one pickup point of the date and who boards there. */

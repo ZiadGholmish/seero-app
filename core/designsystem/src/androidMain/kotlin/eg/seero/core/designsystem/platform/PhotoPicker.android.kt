@@ -53,8 +53,8 @@ actual fun rememberPhotoPicker(
     }
 }
 
-/** One picked photo as an upright JPEG of at most [PhotoCompression.MAX_EDGE] pixels on its long edge. */
-private fun compress(
+/** One picked (or, MGV-M1, taken) photo as an upright JPEG of at most [PhotoCompression.MAX_EDGE] pixels on its long edge. */
+internal fun compress(
     context: Context,
     uri: Uri,
 ): ByteArray {

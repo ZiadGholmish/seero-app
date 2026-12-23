@@ -59,7 +59,7 @@ internal data class GuideRow(
 internal class DateFacts(
     val open: Boolean,
     val cancelled: Boolean,
-    /** The date's last day has passed in Cairo, or it is COMPLETED (a multi-day date may still be on: the server says). */
+    /** The server says the trip is back (`ended`), or it is COMPLETED; from an older server, the last day has passed in Cairo. */
     val ended: Boolean,
     /** When the bus leaves (Cairo), null if the date's times can't be read. */
     val start: Instant?,
@@ -78,10 +78,13 @@ internal fun HostDepartureDto.facts(now: Instant): DateFacts {
     val time = runCatching { LocalTime.parse(trip.departTime) }.getOrNull()
     val start = if (day != null && time != null) LocalDateTime(day, time).toInstant(CAIRO) else null
     val today = cairoDate(now)
+    // HG-M1 #2: the server's `ended` (MGP-B3) knows a multi-day date's last day and its return time; an older server sends
+    // none, and the day after the last day (or the first, without `lastDay`) stands in.
+    val lastDay = lastDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: day
     return DateFacts(
         open = status == HostDepartureStatus.OPEN,
         cancelled = status == HostDepartureStatus.CANCELLED,
-        ended = status == HostDepartureStatus.COMPLETED || (day != null && today > day),
+        ended = status == HostDepartureStatus.COMPLETED || (ended ?: (lastDay != null && today > lastDay)),
         start = start,
         started = start != null && now >= start,
     )

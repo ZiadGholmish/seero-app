@@ -8,8 +8,10 @@
     <!-- Android 13+ asks before an app shows notifications (M3-M5): only after the push pre-prompt's "Yes" (after a
          waiting-list join, or a hold just placed for its reminder, M3-M7). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Host mode's ticket scanner (M5-M5): asked for when a host opens "Scan tickets", never before. A device with no
-         camera can still install the app (hosts can type a booking reference instead). -->
+    <!-- Host mode's ticket scanner (M5-M5): asked for when a host opens "Scan tickets", never before; since MGV-M1 also
+         when a guide takes their ID photos (the camera app refuses ACTION_IMAGE_CAPTURE to an app that declares this
+         permission without holding it). A device with no camera can still install the app (hosts can type a booking
+         reference instead, guides choose a photo). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- The CAMERA permission implies a required back camera unless both are declared optional. -->
     <uses-feature
@@ -72,6 +74,18 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+
+        <!-- MGV-M1: the camera app writes a guide's ID photo here (core:designsystem PhotoCamera), one file in the app's
+             cache that is read, compressed and deleted at once. Not exported; the camera app gets a one-off grant. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photocapture"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_capture_paths" />
+        </provider>
 
         <!-- The hold reminder's alarm (M3-M7): AlarmManager wakes it, only this app may (not exported). No
              exact-alarm permission: the alarm is inexact (setAndAllowWhileIdle). -->

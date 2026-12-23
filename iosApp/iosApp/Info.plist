@@ -85,11 +85,12 @@
 		</dict>
 	</dict>
 
-	<!-- Host mode's ticket scanner (M5-M5): the system prompt's reason, asked when a host opens "Scan tickets". Both
+	<!-- Host mode's ticket scanner (M5-M5): the system prompt's reason, asked when a host opens "Scan tickets"; since
+	     MGV-M1 also when a guide takes their ID photos (App Review reads the purpose string against every use). Both
 	     languages in one line until the app has InfoPlist.strings (the prompt follows the system language, not the
 	     app's, without them). Without this key iOS ends the app the moment the camera is touched. -->
 	<key>NSCameraUsageDescription</key>
-	<string>سيرو بيستخدم الكاميرا عشان يمسح تذاكر المسافرين في وضع المضيف. Seero uses the camera to scan travellers’ tickets in host mode.</string>
+	<string>سيرو بيستخدم الكاميرا عشان يمسح تذاكر المسافرين، وعشان المرشد يصوّر بطاقته وسيلفي للمراجعة. Seero uses the camera to scan travellers’ tickets, and for a guide to photograph their ID and a selfie for checking.</string>
 
 	<key>CFBundleDisplayName</key>
 	<string>$(DISPLAY_NAME)</string>

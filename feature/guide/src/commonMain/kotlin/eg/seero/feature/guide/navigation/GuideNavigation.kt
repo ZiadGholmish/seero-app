@@ -12,6 +12,7 @@ import eg.seero.feature.guide.presentation.GuideDaysScreen
 import eg.seero.feature.guide.presentation.GuideDepartureScreen
 import eg.seero.feature.guide.presentation.GuideEarningsScreen
 import eg.seero.feature.guide.presentation.GuideFormScreen
+import eg.seero.feature.guide.presentation.GuideIdCheckScreen
 import eg.seero.feature.guide.presentation.GuidePayoutScreen
 import eg.seero.feature.guide.presentation.GuideScanScreen
 import eg.seero.feature.guide.presentation.GuideScreen
@@ -32,6 +33,10 @@ data object GuideDaysRoute
 /** Apply to be a Seero guide (MGP-M1), and the application's state. */
 @Serializable
 data object GuideApplyRoute
+
+/** MGV-M1: the Seero guide's ID photos, for staff to check before approval. */
+@Serializable
+data object GuideIdCheckRoute
 
 /** Where Seero pays the guide (MGP-M1), masked. */
 @Serializable
@@ -93,16 +98,40 @@ fun NavGraphBuilder.guideScreen(
 
 /**
  * Apply to be a Seero guide. [onDone] after a send (the guide page, under it, then says so); [onPayout] opens
- * [guidePayoutScreen] (an approved guide's only change); [onSignedOut] leaves when the sign-in ends.
+ * [guidePayoutScreen] (an approved guide's only change); [onSignedOut] leaves when the sign-in ends. MGV-M1: [onIdCheck]
+ * opens [guideIdCheckScreen] from the application's ID card; [onDoneToIdCheck] replaces [onDone] after a send while the
+ * ID photos are still due (this page closes and the ID page opens in its place).
  */
 fun NavGraphBuilder.guideApplyScreen(
     onBack: () -> Unit,
     onDone: () -> Unit,
     onPayout: () -> Unit,
     onSignedOut: () -> Unit,
+    onIdCheck: () -> Unit = {},
+    onDoneToIdCheck: () -> Unit = onDone,
 ) {
     composable<GuideApplyRoute> {
-        SeeroDestination(this) { GuideApplyScreen(onBack = onBack, onDone = onDone, onPayout = onPayout, onSignedOut = onSignedOut) }
+        SeeroDestination(this) {
+            GuideApplyScreen(
+                onBack = onBack,
+                onDone = onDone,
+                onPayout = onPayout,
+                onSignedOut = onSignedOut,
+                onIdCheck = onIdCheck,
+                onDoneToIdCheck = onDoneToIdCheck,
+            )
+        }
+    }
+}
+
+/** MGV-M1: the ID photos. [onDone] after a send (the application page, under it, reads the check again). */
+fun NavGraphBuilder.guideIdCheckScreen(
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
+    composable<GuideIdCheckRoute> {
+        SeeroDestination(this) { GuideIdCheckScreen(onBack = onBack, onDone = onDone, onSignedOut = onSignedOut) }
     }
 }
 
@@ -209,6 +238,15 @@ fun NavController.navigateToGuideDays() = navigate(GuideDaysRoute) { launchSingl
 
 fun NavController.navigateToGuideApply() = navigate(GuideApplyRoute) { launchSingleTop = true }
 
+fun NavController.navigateToGuideIdCheck() = navigate(GuideIdCheckRoute) { launchSingleTop = true }
+
+/** After a first application (MGV-M1): the application page gives way to the ID page, so Back from it goes to the guide page. */
+fun NavController.navigateToGuideIdCheckFromApply() =
+    navigate(GuideIdCheckRoute) {
+        popUpTo(GuideApplyRoute) { inclusive = true }
+        launchSingleTop = true
+    }
+
 fun NavController.navigateToGuidePayout() = navigate(GuidePayoutRoute) { launchSingleTop = true }
 
 fun NavController.navigateToGuideEarnings() = navigate(GuideEarningsRoute) { launchSingleTop = true }
@@ -239,6 +277,7 @@ private val LEFT_ON_SIGN_OUT =
         GuideDepartureRoute::class,
         GuideScanRoute::class,
         GuideApplyRoute::class,
+        GuideIdCheckRoute::class,
         GuidePayoutRoute::class,
         GuideEarningsRoute::class,
     )

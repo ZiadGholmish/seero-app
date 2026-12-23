@@ -1588,4 +1588,45 @@
     <string name="host_statement_guide_fees_hint">بتتحسب في آخر يوم من الميعاد، وبعدين بتتخصم من التحويل اللي بيغطي الميعاد. وسيرو بتدفع للمرشد.</string>
     <string name="host_event_guide_fee">أجر مرشد</string>
     <string name="host_event_guide_fee_in_payout">اتخصم من تحويل</string>
+    <!-- MGV-M1: report a guide from a booking's details -->
+    <string name="ticket_guide_report">بلّغ عن %1$s</string>
+    <string name="ticket_guide_report_title">بلّغ عن %1$s</string>
+    <string name="ticket_guide_report_body">قول لسيرو اللي حصل في رحلتك. فريق سيرو بس اللي بيقرا البلاغ، و%1$s مش هيعرف مين بلّغ.</string>
+    <string name="ticket_guide_reported">بلّغت عن %1$s. فريق سيرو بيراجع البلاغ.</string>
+    <string name="ticket_guide_report_too_early">تقدر تبلّغ عن المرشد بعد ما الرحلة تخلص.</string>
+    <string name="ticket_guide_report_open">سيرو لسه بيراجع بلاغك اللي فات عن المرشد ده.</string>
+    <string name="ticket_guide_report_not_allowed">مينفعش تبلّغ عن المرشد ده من الحجز ده.</string>
+    <!-- MGV-M1: the Seero guide's ID check -->
+    <string name="guide_id_title">بطاقتك</string>
+    <string name="guide_id_intro">قبل ما سيرو يوافق عليك، ابعت صور بطاقتك الشخصية من الوش والضهر وسيلفي ليك، عشان الفريق يتأكد إنه انت.</string>
+    <string name="guide_id_privacy">الصور دي مش بيشوفها غير فريق سيرو. بتتحفظ متشفّرة، ومش بتظهر في التطبيق، وبتتمسح بعد شهر من المراجعة.</string>
+    <string name="guide_id_front">وش البطاقة</string>
+    <string name="guide_id_back">ضهر البطاقة</string>
+    <string name="guide_id_selfie">سيلفي</string>
+    <string name="guide_id_card_hint">الأربع أركان باينين في الصورة والكلام مقروء</string>
+    <string name="guide_id_selfie_hint">وشك باين وواضح في نور كويس</string>
+    <string name="guide_id_take">صوّر</string>
+    <string name="guide_id_choose">اختار صورة</string>
+    <string name="guide_id_added">%1$s اتضافت</string>
+    <string name="guide_id_send">ابعتها للمراجعة</string>
+    <string name="guide_id_sending">بنبعت…</string>
+    <string name="guide_id_card_title">مراجعة البطاقة</string>
+    <string name="guide_id_badge_needed">محتاجين البطاقة</string>
+    <string name="guide_id_badge_submitted">بتتراجع</string>
+    <string name="guide_id_badge_verified">البطاقة اتأكدت</string>
+    <string name="guide_id_badge_rejected">ابعتها تاني</string>
+    <string name="guide_id_needed_body">ابعت صور بطاقتك وسيلفي. سيرو بيوافق عليك بعد ما يراجعهم.</string>
+    <string name="guide_id_submitted_body">اتبعتت يوم %1$s. فريق سيرو بيراجع بطاقتك.</string>
+    <string name="guide_id_verified_body">سيرو راجع بطاقتك يوم %1$s.</string>
+    <string name="guide_id_rejected_body">صوّر تاني وابعت الصور.</string>
+    <string name="guide_id_upload">ابعت صور البطاقة</string>
+    <string name="guide_id_upload_again">ابعت صور جديدة</string>
+    <string name="guide_id_unreadable_title">الصور ما اتبعتتش</string>
+    <string name="guide_id_unreadable_body">صورة منهم ما اتقريتش. صوّرها تاني وابعت.</string>
+    <string name="guide_id_verified_title">بطاقتك اتأكدت</string>
+    <string name="guide_id_verified_meanwhile">سيرو راجع بطاقتك خلاص، مش محتاجين صور جديدة.</string>
+    <string name="guide_id_pick_failed">الصورة دي ما اتقريتش. جرّب صورة تانية.</string>
+    <string name="guide_id_camera_blocked_title">الكاميرا مقفولة لسيرو</string>
+    <string name="guide_id_camera_blocked_body">افتح الكاميرا لسيرو من إعدادات الموبايل، أو اختار صورة بدالها.</string>
+    <string name="guide_id_not_applied">قدّم الأول عشان تبقى مرشد في سيرو، وبعدين ابعت بطاقتك.</string>
 </resources>

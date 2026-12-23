@@ -8,6 +8,7 @@ import eg.seero.core.network.auth.SessionState
 import eg.seero.feature.guide.model.GuideApplicationDto
 import eg.seero.feature.guide.model.GuideApplicationRequest
 import eg.seero.feature.guide.model.GuideEarningsDto
+import eg.seero.feature.guide.model.GuideIdCheckDto
 import eg.seero.feature.guide.model.GuidePayoutDto
 import eg.seero.feature.guide.model.GuidePayoutRequest
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,16 @@ internal interface SeeroGuideRepository {
     suspend fun setPayoutDetails(request: GuidePayoutRequest): AppResult<GuidePayoutDto>
 
     suspend fun earnings(): AppResult<GuideEarningsDto>
+
+    /** The ID check (MGV-M1); a success with null while the guide never applied (NOT_FOUND). */
+    suspend fun idCheck(): AppResult<GuideIdCheckDto?>
+
+    /** The three ID photos, JPEGs; nothing of them is kept here. */
+    suspend fun submitIdCheck(
+        front: ByteArray,
+        back: ByteArray,
+        selfie: ByteArray,
+    ): AppResult<GuideIdCheckDto>
 }
 
 internal class DefaultSeeroGuideRepository(
@@ -53,6 +64,14 @@ internal class DefaultSeeroGuideRepository(
     override suspend fun setPayoutDetails(request: GuidePayoutRequest) = api.setPayoutDetails(request)
 
     override suspend fun earnings() = api.earnings()
+
+    override suspend fun idCheck() = api.idCheck().notFoundAsNull()
+
+    override suspend fun submitIdCheck(
+        front: ByteArray,
+        back: ByteArray,
+        selfie: ByteArray,
+    ) = api.submitIdCheck(front, back, selfie)
 
     private fun <T : Any> AppResult<T>.notFoundAsNull(): AppResult<T?> =
         when (this) {

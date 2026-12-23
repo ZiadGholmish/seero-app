@@ -12,6 +12,7 @@ import eg.seero.feature.guide.model.GuideBoardRequest
 import eg.seero.feature.guide.model.GuideBoardingDto
 import eg.seero.feature.guide.model.GuideDepartureDto
 import eg.seero.feature.guide.model.GuideEarningsDto
+import eg.seero.feature.guide.model.GuideIdCheckDto
 import eg.seero.feature.guide.model.GuidePayoutDto
 import eg.seero.feature.guide.model.GuidePayoutRequest
 import eg.seero.feature.guide.model.GuideProfileDto
@@ -97,6 +98,41 @@ internal class GuideApiService(
     suspend fun submitApplication(request: GuideApplicationRequest): AppResult<GuideApplicationDto> =
         callApi { client.put(APPLICATION) { setBody(request) } }
 
+    /** `getMyGuideIdCheck` (MGV-B2): NOT_FOUND without a guide profile or while the guide never applied. */
+    suspend fun idCheck(): AppResult<GuideIdCheckDto> = callApi { client.get(ID_CHECK) }
+
+    /**
+     * `submitMyGuideIdCheck` (MGV-B2): three JPEG parts, `front`, `back` and `selfie`, each compressed on the device far
+     * under the server's 10 MB. Each part names a file, so the server reads it as one, not as a text field; sent
+     * [inMemory] as [setPhoto] is. The bytes are only in this request: nothing here keeps them.
+     */
+    suspend fun submitIdCheck(
+        front: ByteArray,
+        back: ByteArray,
+        selfie: ByteArray,
+    ): AppResult<GuideIdCheckDto> =
+        callApi {
+            val form =
+                MultiPartFormDataContent(
+                    formData {
+                        listOf(ID_FRONT to front, ID_BACK to back, ID_SELFIE to selfie).forEach { (part, jpeg) ->
+                            append(
+                                part,
+                                jpeg,
+                                Headers.build {
+                                    append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
+                                    append(HttpHeaders.ContentDisposition, "filename=\"$part.jpg\"")
+                                },
+                            )
+                        }
+                    },
+                ).inMemory()
+            client.put(ID_CHECK) {
+                timeout { requestTimeoutMillis = ID_UPLOAD_TIMEOUT_MILLIS }
+                setBody(form)
+            }
+        }
+
     /** `getMyGuidePayoutDetails`, masked: NOT_FOUND while the guide has given none. */
     suspend fun payoutDetails(): AppResult<GuidePayoutDto> = callApi { client.get(PAYOUT) }
 
@@ -152,6 +188,10 @@ internal class GuideApiService(
 
     companion object {
         const val APPLICATION = "me/guide/application"
+        const val ID_CHECK = "me/guide/application/id-check"
+        const val ID_FRONT = "front"
+        const val ID_BACK = "back"
+        const val ID_SELFIE = "selfie"
         const val PAYOUT = "me/guide/payout"
         const val EARNINGS = "me/guide/earnings"
         const val ASSIGNMENTS = "guide/assignments"
@@ -164,5 +204,8 @@ internal class GuideApiService(
 
         /** One minute: a ~0.5 MB photo at a weak 3G rate, with room to spare. */
         const val UPLOAD_TIMEOUT_MILLIS = 60_000L
+
+        /** Three photos of ~0.5 MB each: three times the one photo's minute. */
+        const val ID_UPLOAD_TIMEOUT_MILLIS = 3 * UPLOAD_TIMEOUT_MILLIS
     }
 }

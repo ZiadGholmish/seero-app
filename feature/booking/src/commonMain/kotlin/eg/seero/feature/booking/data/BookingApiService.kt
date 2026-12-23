@@ -11,15 +11,18 @@ import eg.seero.feature.booking.model.BookingCancellationQuoteDto
 import eg.seero.feature.booking.model.BookingDateChangeOptionsDto
 import eg.seero.feature.booking.model.BookingDepartureDto
 import eg.seero.feature.booking.model.BookingDto
+import eg.seero.feature.booking.model.BookingGuideDto
 import eg.seero.feature.booking.model.BookingTripDto
 import eg.seero.feature.booking.model.CancelMyBookingRequest
 import eg.seero.feature.booking.model.ChangeBookingDateRequest
 import eg.seero.feature.booking.model.ChangePickupRequest
+import eg.seero.feature.booking.model.GuideReportReceiptDto
 import eg.seero.feature.booking.model.HeldSeatsDto
 import eg.seero.feature.booking.model.PaymentStartedDto
 import eg.seero.feature.booking.model.PlaceHoldRequest
 import eg.seero.feature.booking.model.PromoPreviewDto
 import eg.seero.feature.booking.model.PromoPreviewRequest
+import eg.seero.feature.booking.model.ReportBookingGuideRequest
 import eg.seero.feature.booking.model.StartPaymentRequest
 import eg.seero.feature.booking.model.TicketCodeDto
 import io.ktor.client.HttpClient
@@ -30,6 +33,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.json.JsonObject
 
 internal class BookingApiService(
@@ -152,6 +156,28 @@ internal class BookingApiService(
     ): AppResult<Conditional<JsonObject>> =
         callApiConditional {
             client.patch("me/bookings/$ref/pickup") { setBody(ChangePickupRequest(pickupId)) }
+        }
+
+    /**
+     * `listMyBookingGuides` (MGV-B1): the guides who worked [ref]'s date, once it has ended (an empty list before, and when
+     * none did), each with `reported`. FORBIDDEN unless the booking is paid on a date not called off.
+     */
+    suspend fun bookingGuides(ref: String): AppResult<List<BookingGuideDto>> =
+        callApi {
+            client.get("me/bookings/${ref.encodeURLPathPart()}/guides")
+        }
+
+    /**
+     * `reportMyBookingGuide` (MGV-B1, 201): a reason and an optional note about one of [bookingGuides], read by staff only;
+     * the guide is never told who reported. CONFLICT `GUIDE_REPORT_TOO_EARLY` / `GUIDE_REPORT_OPEN`, NOT_FOUND for a guide
+     * who did not work the date, RATE_LIMITED.
+     */
+    suspend fun reportGuide(
+        ref: String,
+        request: ReportBookingGuideRequest,
+    ): AppResult<GuideReportReceiptDto> =
+        callApi {
+            client.post("me/bookings/${ref.encodeURLPathPart()}/guide-reports") { setBody(request) }
         }
 
     /**

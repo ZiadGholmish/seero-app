@@ -1,9 +1,13 @@
 package eg.seero.feature.hostworkspace.presentation
 
 import eg.seero.feature.hostworkspace.data.GuideQuery
+import eg.seero.feature.hostworkspace.data.sampleAssignment
+import eg.seero.feature.hostworkspace.data.sampleDeparture
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** HG-M1: what the host types: a guide's code or mobile number (the web's `readGuideSearch`), and a fee in pounds. */
 class HostGuideRulesTest {
@@ -41,5 +45,39 @@ class HostGuideRulesTest {
         listOf("0", "0.00", "-5", "12.345", "abc", "1.2.3", "99999999").forEach { typed ->
             assertTrue(readFeePiastres(typed).isFailure, typed)
         }
+    }
+
+    // ---------- when the date has ended (HG-M1 #2, MGP-B3 `ended` / `lastDay`) ----------
+
+    @Test
+    fun `the servers ended decides - the same evening a day trip is back its guide may be rated and reported`() {
+        // 21 Nov at 23:00 Cairo: the day has not passed, but the trip is back (22:00).
+        val evening = Instant.parse("2026-11-21T21:00:00Z")
+        val facts = sampleDeparture().copy(lastDay = "2026-11-21", ended = true).facts(evening)
+        assertTrue(facts.ended)
+        val row = guideRows(listOf(sampleAssignment()), facts, evening).single()
+        assertTrue(row.canRate)
+        assertTrue(row.reportReasons.isNotEmpty())
+    }
+
+    @Test
+    fun `a multi-day date is not ended the day after it starts while the server says it is not`() {
+        val dayTwo = Instant.parse("2026-11-22T10:00:00Z")
+        val facts = sampleDeparture().copy(lastDay = "2026-11-23", ended = false).facts(dayTwo)
+        assertFalse(facts.ended)
+        val row = guideRows(listOf(sampleAssignment()), facts, dayTwo).single()
+        assertFalse(row.canRate)
+        assertTrue(row.reportReasons.isEmpty())
+    }
+
+    @Test
+    fun `from an older server the day after the last day stands in`() {
+        val dayThree = Instant.parse("2026-11-23T10:00:00Z")
+        val dayFour = Instant.parse("2026-11-24T10:00:00Z")
+        val multiDay = sampleDeparture().copy(lastDay = "2026-11-23")
+        assertFalse(multiDay.facts(dayThree).ended)
+        assertTrue(multiDay.facts(dayFour).ended)
+        // Neither field (a server before MGP-B3): the day after the first day.
+        assertTrue(sampleDeparture().facts(Instant.parse("2026-11-22T10:00:00Z")).ended)
     }
 }

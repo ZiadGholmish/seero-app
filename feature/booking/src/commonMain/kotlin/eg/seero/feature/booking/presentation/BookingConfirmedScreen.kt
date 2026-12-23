@@ -254,6 +254,8 @@ internal fun BookingConfirmedScreen(
                 TicketKept(keptSince = state.keptSince, offline = state.offline),
                 TicketPickup(offered = state.pickupOffered, onChange = viewModel::openPickupChange),
                 TicketDateChange(offer = state.dateOffer, onChange = viewModel::openDateChange, movedTo = state.movedTo),
+                // MGV-M1: the details only (the view model reads the guides there alone).
+                TicketGuides(guides = state.guides, onReport = viewModel::openGuideReport),
             )
         }
     }
@@ -272,6 +274,20 @@ internal fun BookingConfirmedScreen(
                     onSelect = viewModel::selectSheetPickup,
                     onConfirm = viewModel::confirmPickupChange,
                     onDismiss = viewModel::dismissPickupChange,
+                ),
+            offline = state.offline,
+        )
+    }
+    // MGV-M1: "Report <guide>" over the details.
+    state.guideReport?.let { sheet ->
+        GuideReportSheetHost(
+            sheet = sheet,
+            actions =
+                GuideReportActions(
+                    onReason = viewModel::selectGuideReportReason,
+                    onNote = viewModel::setGuideReportNote,
+                    onSend = viewModel::sendGuideReport,
+                    onDismiss = viewModel::dismissGuideReport,
                 ),
             offline = state.offline,
         )
@@ -362,13 +378,14 @@ private fun Ticket(
     kept: TicketKept = TicketKept(),
     pickup: TicketPickup = TicketPickup(),
     dateChange: TicketDateChange = TicketDateChange(),
+    guides: TicketGuides = TicketGuides(),
 ) {
     val ticket = booking.ticketState
     val scroll = rememberScrollState()
     // The way back is pinned over the page (user, 2026-12-18): the header keeps the page's name beside the button's
     // place, and once the page moves, the bar's surface and the name ease in over the header scrolling under it.
     Box(modifier.fillMaxSize()) {
-        TicketPage(booking, ticket, boarding, onRetryBoarding, entry, actions, calendar, scroll, cancel, kept, pickup, dateChange)
+        TicketPage(booking, ticket, boarding, onRetryBoarding, entry, actions, calendar, scroll, cancel, kept, pickup, dateChange, guides)
         val raised by remember(scroll) { derivedStateOf { scroll.value > 0 } }
         SeeroTopBar(
             props = SeeroTopBar.Props(onBack = actions.onBack, title = stringResource(entry.title)),
@@ -391,6 +408,7 @@ private fun TicketPage(
     kept: TicketKept,
     pickup: TicketPickup,
     dateChange: TicketDateChange,
+    guides: TicketGuides,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         // The button itself is the pinned bar's, drawn over this place.
@@ -414,6 +432,8 @@ private fun TicketPage(
             // MN-M1: what the booker asked the host, on every status (the server sends it as long as it is kept).
             booking.note?.takeIf { it.isNotBlank() }?.let { TicketHostNote(it) }
             TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline, pickup = pickup, dateChange = dateChange)
+            // MGV-M1: after the date, under "Rate your trip"; never beside the cancel (one is before the date, one after).
+            if (entry == TicketEntry.Details) GuideReportEntries(guides, online = !kept.offline)
             // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
             CancelEntry(cancel.offer, cancel.onCancel, online = !kept.offline)
         }

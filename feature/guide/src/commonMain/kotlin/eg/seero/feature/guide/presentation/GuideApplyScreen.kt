@@ -50,6 +50,7 @@ import eg.seero.core.designsystem.components.StickyActionBar
 import eg.seero.core.designsystem.error.SeeroErrorSheet
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
+import eg.seero.core.designsystem.lifecycle.RefreshesOnReturn
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.ErrorText
@@ -86,6 +87,8 @@ import eg.seero.core.localization.generated.resources.guide_apply_years
 import eg.seero.core.localization.generated.resources.guide_apply_years_invalid
 import eg.seero.core.localization.generated.resources.guide_apply_years_value
 import eg.seero.core.localization.generated.resources.guide_bio_count
+import eg.seero.core.localization.generated.resources.guide_id_upload
+import eg.seero.core.localization.generated.resources.guide_id_upload_again
 import eg.seero.core.localization.generated.resources.guide_seero_applied_badge
 import eg.seero.core.localization.generated.resources.guide_seero_apply_again
 import eg.seero.core.localization.generated.resources.guide_seero_approved_badge
@@ -96,6 +99,8 @@ import eg.seero.core.localization.isRetryable
 import eg.seero.core.localization.localizedMessage
 import eg.seero.feature.guide.model.ApplicationLimits
 import eg.seero.feature.guide.model.GuideApplicationDto
+import eg.seero.feature.guide.model.GuideIdCheckDto
+import eg.seero.feature.guide.model.GuideIdCheckStatus
 import eg.seero.feature.guide.model.SeeroGuideStatus
 import eg.seero.feature.guide.presentation.components.GuideErrorLine
 import eg.seero.feature.guide.presentation.components.GuideSuspendedView
@@ -123,12 +128,23 @@ internal fun GuideApplyScreen(
     onDone: () -> Unit,
     onPayout: () -> Unit,
     onSignedOut: () -> Unit,
+    onIdCheck: () -> Unit = {},
+    onDoneToIdCheck: () -> Unit = onDone,
     viewModel: GuideApplyViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val done by rememberUpdatedState(onDone)
+    val doneToIdCheck by rememberUpdatedState(onDoneToIdCheck)
     val signedOut by rememberUpdatedState(onSignedOut)
-    LaunchedEffect(state.done) { if (state.done) done() }
+    // MGV-M1: back from the ID page, its card shows what was just sent.
+    RefreshesOnReturn(viewModel::loadIdCheck)
+    LaunchedEffect(state.done) {
+        when {
+            !state.done -> Unit
+            state.idCheckNext -> doneToIdCheck()
+            else -> done()
+        }
+    }
     LaunchedEffect(state.signedOut) { if (state.signedOut) signedOut() }
     GuideApplyContent(
         state = state,
@@ -145,6 +161,7 @@ internal fun GuideApplyScreen(
                 onSubmit = viewModel::submit,
                 onPayout = onPayout,
                 onDismissProblem = viewModel::dismissProblem,
+                onIdCheck = onIdCheck,
             ),
     )
 }
@@ -161,6 +178,7 @@ internal class GuideApplyActions(
     val onSubmit: () -> Unit = {},
     val onPayout: () -> Unit = {},
     val onDismissProblem: () -> Unit = {},
+    val onIdCheck: () -> Unit = {},
 )
 
 /** Where each field takes the focus: the error sheet's first field gets it once the sheet is closed (ERR-M1). */
@@ -369,6 +387,24 @@ private fun StatusCard(application: GuideApplicationDto) {
     }
 }
 
+/** The ID check's card on the application (MGV-M1): its state, and "Send ID photos" / "Send new photos" until verified. */
+@Composable
+private fun IdCheckCard(
+    check: GuideIdCheckDto,
+    onIdCheck: () -> Unit,
+) {
+    IdCheckStatusCard(check) {
+        if (check.status != GuideIdCheckStatus.VERIFIED) {
+            val label =
+                if (check.status == GuideIdCheckStatus.NOT_SUBMITTED) Res.string.guide_id_upload else Res.string.guide_id_upload_again
+            SeeroSecondaryButton(
+                modifier = Modifier.fillMaxWidth(),
+                props = SeeroSecondaryButton.Props(text = stringResource(label), onClick = onIdCheck, testTag = APPLY_ID_CHECK_TAG),
+            )
+        }
+    }
+}
+
 @Composable
 private fun CardTitle(text: String) {
     Text(
@@ -425,11 +461,15 @@ private fun Form(
         verticalArrangement = Arrangement.spacedBy(SeeroSpacing.gutter),
     ) {
         state.application?.let { StatusCard(it) }
-            ?: Text(
+        // MGV-M1: the ID check, under the application's state, with the way to the ID page while photos may be sent.
+        state.idCheck?.let { IdCheckCard(it, actions.onIdCheck) }
+        if (state.application == null) {
+            Text(
                 text = stringResource(Res.string.guide_apply_intro),
                 style = MaterialTheme.typography.bodyLarge,
                 color = SeeroTheme.colors.onSurfaceSecondary,
             )
+        }
         SeeroFormField(
             modifier = Modifier.focusRequester(focus.years),
             props =
@@ -576,3 +616,4 @@ internal const val APPLY_REGION_TAG = "guide_apply_region"
 internal const val APPLY_REGION_ADD_TAG = "guide_apply_region_add"
 internal const val APPLY_SEND_TAG = "guide_apply_send"
 internal const val APPLY_CHANGE_PAYOUT_TAG = "guide_apply_change_payout"
+internal const val APPLY_ID_CHECK_TAG = "guide_apply_id_check"

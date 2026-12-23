@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MGV-M1: the one folder the FileProvider shares with the camera app, under the app's cache (core:designsystem
+     PhotoCamera.android.kt CAPTURE_DIR). Nothing else of the app's files is reachable through it. -->
+<paths>
+    <cache-path name="photo_capture" path="photo-capture/" />
+</paths>

@@ -1529,4 +1529,45 @@
     <string name="host_statement_guide_fees_hint">Charged on the date’s last day, then taken out of the payout that covers the date. Seero pays the guide.</string>
     <string name="host_event_guide_fee">Guide fee</string>
     <string name="host_event_guide_fee_in_payout">Taken from a payout</string>
+    <!-- MGV-M1: report a guide from a booking's details -->
+    <string name="ticket_guide_report">Report %1$s</string>
+    <string name="ticket_guide_report_title">Report %1$s</string>
+    <string name="ticket_guide_report_body">Tell Seero what happened on your trip. Only Seero’s staff read it, and %1$s won’t know who reported.</string>
+    <string name="ticket_guide_reported">You reported %1$s. Seero’s staff are looking into it.</string>
+    <string name="ticket_guide_report_too_early">You can report the guide once the trip has ended.</string>
+    <string name="ticket_guide_report_open">Seero is still looking into your earlier report about this guide.</string>
+    <string name="ticket_guide_report_not_allowed">This guide can’t be reported from this booking.</string>
+    <!-- MGV-M1: the Seero guide's ID check -->
+    <string name="guide_id_title">Your ID</string>
+    <string name="guide_id_intro">Before Seero approves you, send photos of your national ID card, front and back, and a selfie, so staff can check it’s you.</string>
+    <string name="guide_id_privacy">Only Seero’s staff see these photos. They’re kept encrypted, never shown in the app, and deleted a month after the check.</string>
+    <string name="guide_id_front">Front of the ID card</string>
+    <string name="guide_id_back">Back of the ID card</string>
+    <string name="guide_id_selfie">A selfie</string>
+    <string name="guide_id_card_hint">All four corners in the photo, the writing readable</string>
+    <string name="guide_id_selfie_hint">Your face, clear, in good light</string>
+    <string name="guide_id_take">Take photo</string>
+    <string name="guide_id_choose">Choose photo</string>
+    <string name="guide_id_added">%1$s added</string>
+    <string name="guide_id_send">Send for checking</string>
+    <string name="guide_id_sending">Sending…</string>
+    <string name="guide_id_card_title">ID check</string>
+    <string name="guide_id_badge_needed">ID needed</string>
+    <string name="guide_id_badge_submitted">Being checked</string>
+    <string name="guide_id_badge_verified">ID verified</string>
+    <string name="guide_id_badge_rejected">Send it again</string>
+    <string name="guide_id_needed_body">Send photos of your national ID and a selfie. Seero approves you only after checking them.</string>
+    <string name="guide_id_submitted_body">Sent on %1$s. Seero’s staff are checking your ID.</string>
+    <string name="guide_id_verified_body">Seero checked your ID on %1$s.</string>
+    <string name="guide_id_rejected_body">Take the photos again and send them.</string>
+    <string name="guide_id_upload">Send ID photos</string>
+    <string name="guide_id_upload_again">Send new photos</string>
+    <string name="guide_id_unreadable_title">Photos not sent</string>
+    <string name="guide_id_unreadable_body">One of the photos couldn’t be read. Take it again and send.</string>
+    <string name="guide_id_verified_title">Your ID is verified</string>
+    <string name="guide_id_verified_meanwhile">Seero checked your ID already, so no new photos are needed.</string>
+    <string name="guide_id_pick_failed">That photo couldn’t be read. Try another one.</string>
+    <string name="guide_id_camera_blocked_title">The camera is off for Seero</string>
+    <string name="guide_id_camera_blocked_body">Allow the camera for Seero in your phone’s settings, or choose a photo instead.</string>
+    <string name="guide_id_not_applied">Apply to be a Seero guide first, then send your ID.</string>
 </resources>

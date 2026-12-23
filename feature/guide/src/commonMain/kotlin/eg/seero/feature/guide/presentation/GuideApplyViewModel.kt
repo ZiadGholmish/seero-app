@@ -13,6 +13,8 @@ import eg.seero.feature.guide.data.SeeroGuideRepository
 import eg.seero.feature.guide.model.ApplicationLimits
 import eg.seero.feature.guide.model.GuideApplicationDto
 import eg.seero.feature.guide.model.GuideApplicationRequest
+import eg.seero.feature.guide.model.GuideIdCheckDto
+import eg.seero.feature.guide.model.GuideIdCheckStatus
 import eg.seero.feature.guide.model.SeeroGuideStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,6 +92,13 @@ internal data class GuideApplyUiState(
     /** Sent: the page closes and the guide page says so. */
     val done: Boolean = false,
     val signedOut: Boolean = false,
+    /**
+     * MGV-M1: the ID check, read with an application staff have not approved (an approved guide is not asked: guides
+     * approved before MGV-B2 read NOT_SUBMITTED). Null before it is read, when the read failed, or once approved.
+     */
+    val idCheck: GuideIdCheckDto? = null,
+    /** Set with [done]: the ID photos are still to send (none yet, or refused), so the ID page opens next. */
+    val idCheckNext: Boolean = false,
 ) {
     val status: String? get() = application?.status
 
@@ -164,7 +173,10 @@ internal class GuideApplyViewModel(
             val result = repository.application()
             if (signIn != repository.currentSignIn) return@launch
             when (result) {
-                is AppResult.Success -> _uiState.update { it.loaded(result.data) }
+                is AppResult.Success -> {
+                    _uiState.update { it.loaded(result.data) }
+                    loadIdCheck()
+                }
                 is AppResult.Failure ->
                     _uiState.update {
                         if (result.error.isGuideSuspended) {
@@ -174,6 +186,25 @@ internal class GuideApplyViewModel(
                         }
                     }
             }
+        }
+    }
+
+    /**
+     * MGV-M1: the ID check of an application not approved yet. Also on every return to the page (back from the ID page).
+     * A failed read keeps what was shown: the card is a hint, the ID page reads its own.
+     */
+    fun loadIdCheck() {
+        val state = _uiState.value
+        if (state.approved) {
+            _uiState.update { it.copy(idCheck = null) }
+            return
+        }
+        if (state.signedOut || state.loading || state.application == null) return
+        val signIn = repository.currentSignIn
+        viewModelScope.launch {
+            val result = repository.idCheck()
+            if (signIn != repository.currentSignIn) return@launch
+            if (result is AppResult.Success) _uiState.update { if (it.approved) it else it.copy(idCheck = result.data) }
         }
     }
 
@@ -257,9 +288,14 @@ internal class GuideApplyViewModel(
                     profiles.setNotice(GuideNotice.Applied)
                     // The details leave the screen's memory as soon as they are sent.
                     _uiState.update {
+                        // MGV-M1: staff approve only after checking the ID, so a first application (no check read yet)
+                        // or one whose photos are still due goes on to the ID page.
+                        val idStatus = it.idCheck?.status ?: GuideIdCheckStatus.NOT_SUBMITTED
                         it.copy(
                             saving = false,
                             done = true,
+                            idCheckNext =
+                                result.data.status != SeeroGuideStatus.APPROVED && idStatus in ID_PHOTOS_DUE,
                             application = result.data,
                             payout = it.payout.copy(details = ""),
                         )
@@ -329,5 +365,8 @@ internal class GuideApplyViewModel(
     private companion object {
         /** 0–60: two digits are enough. */
         const val YEARS_DIGITS = 2
+
+        /** The ID check states that still wait for the guide's photos. */
+        val ID_PHOTOS_DUE = setOf(GuideIdCheckStatus.NOT_SUBMITTED, GuideIdCheckStatus.REJECTED)
     }
 }

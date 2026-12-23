@@ -14,6 +14,7 @@ import eg.seero.feature.booking.data.KeptBooking
 import eg.seero.feature.booking.data.NO_TICKET_CODES
 import eg.seero.feature.booking.model.BookingCancellationQuoteDto
 import eg.seero.feature.booking.model.BookingDto
+import eg.seero.feature.booking.model.BookingGuideDto
 import eg.seero.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -68,6 +69,10 @@ internal data class BookingConfirmedUiState(
     val dateSheet: DateSheet? = null,
     /** MR-M1: the date the booking was just moved to from this page; the ticket says so above its new code. */
     val movedTo: LocalDate? = null,
+    /** MGV-M1: the guides who worked the booking's date, on the details of a paid booking once its date has ended. */
+    val guides: List<BookingGuideDto> = emptyList(),
+    /** The "Report <guide>" sheet, while open. */
+    val guideReport: GuideReportSheet? = null,
 ) {
     /**
      * Whether the details show "Change pickup": the trip's choices were read, or (review #4) the phone is offline and the
@@ -151,6 +156,9 @@ internal class BookingConfirmedViewModel(
             refresh = ::refresh,
             moved = ::dateMoved,
         )
+
+    /** "Report this guide" (MGV-M1): its own file, as [dateChange]. Declared before `init`, which loads the page. */
+    private val guideReports = GuideReportFlow(ref = ref, repository = repository, scope = viewModelScope, ui = _uiState)
 
     init {
         load()
@@ -278,6 +286,7 @@ internal class BookingConfirmedViewModel(
                             loadQuote(result.data)
                             loadPickups(result.data)
                             loadDateOptions(result.data)
+                            loadGuides(result.data)
                         }
 
                         is AppResult.Failure -> {
@@ -373,6 +382,7 @@ internal class BookingConfirmedViewModel(
                             loadQuote(result.data)
                             loadPickups(result.data)
                             loadDateOptions(result.data)
+                            loadGuides(result.data)
                         }
 
                         is AppResult.Failure -> {
@@ -496,6 +506,23 @@ internal class BookingConfirmedViewModel(
     fun dismissDateChange() = dateChange.dismiss()
 
     fun confirmDateChange() = dateChange.confirm()
+
+    // ---------- reporting a guide (MGV-M1) ----------
+
+    fun openGuideReport(guideId: String) = guideReports.open(guideId)
+
+    fun selectGuideReportReason(reason: String) = guideReports.selectReason(reason)
+
+    fun setGuideReportNote(note: String) = guideReports.setNote(note)
+
+    fun dismissGuideReport() = guideReports.dismiss()
+
+    fun sendGuideReport() = guideReports.send()
+
+    /** On a booking's details only: right after paying the trip is ahead, and the page is the confirmation. */
+    private fun loadGuides(booking: BookingDto) {
+        if (offersCancel) guideReports.load(booking)
+    }
 
     /** Only a booking's details offer the move (not the page straight after paying, which never reads the options). */
     private fun loadDateOptions(booking: BookingDto) {

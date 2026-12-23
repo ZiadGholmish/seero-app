@@ -57,6 +57,7 @@ import eg.seero.feature.guide.navigation.guideDaysScreen
 import eg.seero.feature.guide.navigation.guideDepartureScreen
 import eg.seero.feature.guide.navigation.guideEarningsScreen
 import eg.seero.feature.guide.navigation.guideFormScreen
+import eg.seero.feature.guide.navigation.guideIdCheckScreen
 import eg.seero.feature.guide.navigation.guidePayoutScreen
 import eg.seero.feature.guide.navigation.guideScanScreen
 import eg.seero.feature.guide.navigation.guideScreen
@@ -68,6 +69,8 @@ import eg.seero.feature.guide.navigation.navigateToGuideDays
 import eg.seero.feature.guide.navigation.navigateToGuideDeparture
 import eg.seero.feature.guide.navigation.navigateToGuideEarnings
 import eg.seero.feature.guide.navigation.navigateToGuideForm
+import eg.seero.feature.guide.navigation.navigateToGuideIdCheck
+import eg.seero.feature.guide.navigation.navigateToGuideIdCheckFromApply
 import eg.seero.feature.guide.navigation.navigateToGuidePayout
 import eg.seero.feature.guide.navigation.navigateToGuideScan
 import eg.seero.feature.guide.navigation.popToGuide
@@ -383,6 +386,14 @@ internal fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onDone = { navController.popToGuide() },
                     onPayout = navController::navigateToGuidePayout,
+                    onSignedOut = navController::leaveGuideMode,
+                    // MGV-M1: the ID photos, from the application's card or straight after a first send.
+                    onIdCheck = navController::navigateToGuideIdCheck,
+                    onDoneToIdCheck = navController::navigateToGuideIdCheckFromApply,
+                )
+                guideIdCheckScreen(
+                    onBack = { navController.popBackStack() },
+                    onDone = { navController.popBackStack() },
                     onSignedOut = navController::leaveGuideMode,
                 )
                 guidePayoutScreen(onBack = { navController.popBackStack() }, onSignedOut = navController::leaveGuideMode)

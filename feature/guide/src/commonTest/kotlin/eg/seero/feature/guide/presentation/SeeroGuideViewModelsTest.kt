@@ -12,7 +12,9 @@ import eg.seero.feature.guide.data.GuideNotice
 import eg.seero.feature.guide.data.SAMPLE_IBAN
 import eg.seero.feature.guide.data.apiError
 import eg.seero.feature.guide.data.sampleApplication
+import eg.seero.feature.guide.data.sampleIdCheck
 import eg.seero.feature.guide.data.samplePayout
+import eg.seero.feature.guide.model.GuideIdCheckStatus
 import eg.seero.feature.guide.model.PayoutMethod
 import eg.seero.feature.guide.model.SeeroGuideStatus
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -84,6 +86,97 @@ class SeeroGuideViewModelsTest {
             assertTrue(vm.uiState.value.done)
             assertEquals("", vm.uiState.value.payout.details, "the full details leave memory once sent")
             assertEquals(listOf(GuideNotice.Applied), profiles.notices)
+        }
+
+    @Test
+    fun `a first application goes on to the ID page - a waiting one whose photos are sent does not`() =
+        runViewModelTest {
+            val first = applyViewModel()
+            advanceUntilIdle()
+            assertNull(first.uiState.value.idCheck, "no application, no ID check read")
+            first.fill()
+            first.submit()
+            advanceUntilIdle()
+            assertTrue(first.uiState.value.done)
+            assertTrue(first.uiState.value.idCheckNext)
+
+            val sent =
+                FakeSeeroGuideRepository(
+                    application = { AppResult.Success(sampleApplication()) },
+                    idCheck = { AppResult.Success(sampleIdCheck(GuideIdCheckStatus.SUBMITTED)) },
+                )
+            val waiting = applyViewModel(sent)
+            advanceUntilIdle()
+            assertEquals(
+                GuideIdCheckStatus.SUBMITTED,
+                waiting.uiState.value.idCheck
+                    ?.status,
+            )
+            waiting.fill()
+            waiting.submit()
+            advanceUntilIdle()
+            assertTrue(waiting.uiState.value.done)
+            assertFalse(waiting.uiState.value.idCheckNext)
+        }
+
+    @Test
+    fun `refused photos send the guide back to the ID page - an approved guide is never asked`() =
+        runViewModelTest {
+            val refused =
+                FakeSeeroGuideRepository(
+                    application = { AppResult.Success(sampleApplication(SeeroGuideStatus.REJECTED, "No licence")) },
+                    idCheck = { AppResult.Success(sampleIdCheck(GuideIdCheckStatus.REJECTED, "Blurred")) },
+                )
+            val vm = applyViewModel(refused)
+            advanceUntilIdle()
+            vm.fill()
+            vm.submit()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.idCheckNext)
+
+            val approved = FakeSeeroGuideRepository(application = { AppResult.Success(sampleApplication(SeeroGuideStatus.APPROVED)) })
+            val approvedVm = applyViewModel(approved)
+            advanceUntilIdle()
+            approvedVm.loadIdCheck()
+            advanceUntilIdle()
+            assertNull(approvedVm.uiState.value.idCheck)
+            assertFalse("idCheck" in approved.calls)
+        }
+
+    @Test
+    fun `back from the ID page the card reads the check again - a failed read keeps it`() =
+        runViewModelTest {
+            var check = sampleIdCheck()
+            val repository =
+                FakeSeeroGuideRepository(
+                    application = { AppResult.Success(sampleApplication()) },
+                    idCheck = { AppResult.Success(check) },
+                )
+            val vm = applyViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(
+                GuideIdCheckStatus.NOT_SUBMITTED,
+                vm.uiState.value.idCheck
+                    ?.status,
+            )
+
+            check = sampleIdCheck(GuideIdCheckStatus.SUBMITTED)
+            vm.loadIdCheck()
+            advanceUntilIdle()
+            assertEquals(
+                GuideIdCheckStatus.SUBMITTED,
+                vm.uiState.value.idCheck
+                    ?.status,
+            )
+
+            repository.idCheck = { AppResult.Failure(AppError.Network) }
+            vm.loadIdCheck()
+            advanceUntilIdle()
+            assertEquals(
+                GuideIdCheckStatus.SUBMITTED,
+                vm.uiState.value.idCheck
+                    ?.status,
+            )
         }
 
     @Test
@@ -340,7 +433,8 @@ class SeeroGuideViewModelsTest {
 
             assertEquals(ApplyProblem.ApprovedMeanwhile, vm.uiState.value.problem)
             assertTrue(vm.uiState.value.approved)
-            assertEquals(listOf("application", "submit", "application"), repository.calls)
+            // MGV-M1: the ID check is read with the waiting application, not once it is approved.
+            assertEquals(listOf("application", "idCheck", "submit", "application"), repository.calls)
             assertEquals("", vm.uiState.value.payout.details)
         }
 

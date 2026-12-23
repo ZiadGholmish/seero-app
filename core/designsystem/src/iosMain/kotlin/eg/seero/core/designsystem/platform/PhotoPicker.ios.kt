@@ -97,10 +97,15 @@ private class PickerDelegate(
  * One picked photo as an upright JPEG at most [PhotoCompression.MAX_EDGE] pixels on its long edge. Drawing the UIImage
  * through a renderer applies its orientation to the pixels (re-encoding drops the tag); HEIC comes out as JPEG.
  */
-@OptIn(ExperimentalForeignApi::class)
 private suspend fun jpeg(result: PHPickerResult): ByteArray? {
     val data = loadImageData(result) ?: return null
     val image = UIImage.imageWithData(data) ?: return null
+    return uprightJpeg(image)
+}
+
+/** [image] as an upright JPEG at most [PhotoCompression.MAX_EDGE] pixels on its long edge (MGV-M1: the camera's too). */
+@OptIn(ExperimentalForeignApi::class)
+internal fun uprightJpeg(image: UIImage): ByteArray? {
     val (width, height) = image.size.useContents { width to height }
     if (width <= 0.0 || height <= 0.0) return null
     val scale = min(1.0, PhotoCompression.MAX_EDGE / max(width, height))

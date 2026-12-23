@@ -16,6 +16,29 @@ internal object SeeroGuideStatus {
     const val REJECTED = "REJECTED"
 }
 
+/** openapi `GuideIdCheckStatus` (MGV-B2). */
+internal object GuideIdCheckStatus {
+    const val NOT_SUBMITTED = "NOT_SUBMITTED"
+    const val SUBMITTED = "SUBMITTED"
+    const val VERIFIED = "VERIFIED"
+    const val REJECTED = "REJECTED"
+}
+
+/**
+ * openapi `GuideIdCheck` (MGV-B2): the guide's ID check as the guide sees it; never the photos, who decided or the ID's
+ * digits. [status] is text, so a state newer than this build reads as "being checked".
+ */
+@Serializable
+internal data class GuideIdCheckDto(
+    val status: String,
+    /** The last upload; absent while NOT_SUBMITTED. */
+    val submittedAt: String? = null,
+    /** When staff verified or rejected it. */
+    val decidedAt: String? = null,
+    /** REJECTED only: why, from staff. */
+    val rejectReason: String? = null,
+)
+
 /** openapi `PayoutMethod`: where Seero pays a guide (not `HostPayoutMethod`, which names how a payout was sent). */
 internal object PayoutMethod {
     const val IBAN = "IBAN"

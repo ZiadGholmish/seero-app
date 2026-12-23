@@ -14,6 +14,7 @@ import eg.seero.feature.guide.model.GuideApplicationDto
 import eg.seero.feature.guide.model.GuideApplicationRequest
 import eg.seero.feature.guide.model.GuideAssignmentDto
 import eg.seero.feature.guide.model.GuideEarningsDto
+import eg.seero.feature.guide.model.GuideIdCheckDto
 import eg.seero.feature.guide.model.GuidePayoutDto
 import eg.seero.feature.guide.model.GuidePayoutRequest
 import eg.seero.feature.guide.model.GuideProfileDto
@@ -24,6 +25,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -34,6 +36,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -176,6 +179,38 @@ class SeeroGuideRepositoryTest {
             assertNull(older.fee, "an older server sends none")
         }
 
+    @Test
+    fun `the ID check - read - three named JPEG parts sent in memory - never applied reads as none`() =
+        runTest {
+            val repository = repository { HttpStatusCode.OK to ID_CHECK }
+
+            val read = assertIs<AppResult.Success<GuideIdCheckDto?>>(repository.idCheck()).data
+            repository.submitIdCheck(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3))
+
+            assertEquals("REJECTED", read?.status)
+            assertEquals("The back is blurred.", read?.rejectReason)
+            assertEquals(listOf("GET me/guide/application/id-check", "PUT me/guide/application/id-check"), requests.map { it.call })
+            val upload = requests[1]
+            assertTrue(assertNotNull(upload.body.contentType).match(ContentType.MultiPart.FormData))
+            // In memory, not streamed, as the guide's photo (core:network's inMemory).
+            assertIs<OutgoingContent.ByteArrayContent>(upload.body)
+            val parts = bodies[1].split("Content-Disposition:").drop(1)
+            assertEquals(3, parts.size)
+            listOf("front", "back", "selfie").zip(parts).forEach { (name, part) ->
+                assertTrue("name=$name" in part, part)
+                assertTrue("filename=\"$name.jpg\"" in part, part)
+                assertTrue("Content-Type: image/jpeg" in part, part)
+            }
+        }
+
+    @Test
+    fun `an ID check before applying reads as none`() =
+        runTest {
+            val repository = repository { HttpStatusCode.NotFound to error(ApiErrorCodes.NOT_FOUND) }
+
+            assertNull(assertIs<AppResult.Success<GuideIdCheckDto?>>(repository.idCheck()).data)
+        }
+
     private fun error(code: String) = """{"success":false,"data":null,"error":{"code":"$code","message":"…"}}"""
 
     private companion object {
@@ -188,6 +223,11 @@ class SeeroGuideRepositoryTest {
                 """"regions":["Fayoum","Cairo"],"payout":{"method":"IBAN","holderName":"Menna Hassan","hint":"•••• 0002"},""" +
                 """"submittedAt":"2026-12-12T10:00:00+02:00","reviewedAt":"2026-12-14T12:00:00+02:00",""" +
                 """"rejectReason":"Add a photo of your licence."},"error":null}"""
+
+        /** openapi `GuideIdCheckEnvelope` (the contract has no example). */
+        const val ID_CHECK =
+            """{"success":true,"data":{"status":"REJECTED","submittedAt":"2026-12-15T10:00:00+02:00",""" +
+                """"decidedAt":"2026-12-16T12:00:00+02:00","rejectReason":"The back is blurred."},"error":null}"""
 
         const val PAYOUT =
             """{"success":true,"data":{"method":"INSTAPAY","holderName":"Menna Hassan","hint":"me••••@instapay"},"error":null}"""

@@ -7,6 +7,8 @@ import eg.seero.feature.guide.model.GuideApplicationRequest
 import eg.seero.feature.guide.model.GuideEarningsDto
 import eg.seero.feature.guide.model.GuideEarningsFeeDto
 import eg.seero.feature.guide.model.GuideEarningsPayoutDto
+import eg.seero.feature.guide.model.GuideIdCheckDto
+import eg.seero.feature.guide.model.GuideIdCheckStatus
 import eg.seero.feature.guide.model.GuidePayoutDto
 import eg.seero.feature.guide.model.GuidePayoutRequest
 import eg.seero.feature.guide.model.SeeroGuideStatus
@@ -19,6 +21,11 @@ internal class FakeSeeroGuideRepository(
     var payoutDetails: suspend () -> AppResult<GuidePayoutDto?> = { AppResult.Success(null) },
     var setPayout: suspend (GuidePayoutRequest) -> AppResult<GuidePayoutDto> = { AppResult.Success(samplePayout()) },
     var earnings: suspend () -> AppResult<GuideEarningsDto> = { AppResult.Success(sampleEarnings()) },
+    /** MGV-M1: nothing uploaded yet by default. */
+    var idCheck: suspend () -> AppResult<GuideIdCheckDto?> = { AppResult.Success(sampleIdCheck()) },
+    var submitIdCheck: suspend (front: ByteArray, back: ByteArray, selfie: ByteArray) -> AppResult<GuideIdCheckDto> = { _, _, _ ->
+        AppResult.Success(sampleIdCheck(GuideIdCheckStatus.SUBMITTED))
+    },
 ) : SeeroGuideRepository {
     val signedOutState = MutableStateFlow(false)
     override val signedOut = signedOutState
@@ -45,7 +52,31 @@ internal class FakeSeeroGuideRepository(
         }
 
     override suspend fun earnings() = earnings.invoke().also { calls += "earnings" }
+
+    /** The photos of every upload, as `front`, `back`, `selfie`. */
+    val idUploads = mutableListOf<List<ByteArray>>()
+
+    override suspend fun idCheck() = idCheck.invoke().also { calls += "idCheck" }
+
+    override suspend fun submitIdCheck(
+        front: ByteArray,
+        back: ByteArray,
+        selfie: ByteArray,
+    ) = submitIdCheck.invoke(front, back, selfie).also {
+        calls += "submitIdCheck"
+        idUploads += listOf(front, back, selfie)
+    }
 }
+
+internal fun sampleIdCheck(
+    status: String = GuideIdCheckStatus.NOT_SUBMITTED,
+    rejectReason: String? = null,
+) = GuideIdCheckDto(
+    status = status,
+    submittedAt = if (status == GuideIdCheckStatus.NOT_SUBMITTED) null else "2026-12-15T10:00:00+02:00",
+    decidedAt = if (status == GuideIdCheckStatus.VERIFIED || status == GuideIdCheckStatus.REJECTED) "2026-12-16T12:00:00+02:00" else null,
+    rejectReason = rejectReason,
+)
 
 /** A valid Egyptian IBAN shape (EG + 27 digits); the check digits are the server's to judge. */
 internal const val SAMPLE_IBAN = "EG380019000500000000263180002"

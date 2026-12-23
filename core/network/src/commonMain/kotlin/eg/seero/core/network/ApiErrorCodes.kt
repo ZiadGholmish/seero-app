@@ -238,10 +238,16 @@ object ApiErrorReasons {
     /** CONFLICT (since MGP-B1, `rateGuideAssignment`): past the rating's `editableUntil`; it stays as it is. */
     const val RATING_LOCKED = "RATING_LOCKED"
 
-    /** CONFLICT (since MGV-B1, `reportGuideAssignment`): before the date ends (or, for a guide who left late, starts). */
+    /**
+     * CONFLICT (since MGV-B1, `reportGuideAssignment`, `reportMyBookingGuide`): before the date ends (or, for a guide who
+     * left late, starts).
+     */
     const val GUIDE_REPORT_TOO_EARLY = "GUIDE_REPORT_TOO_EARLY"
 
-    /** CONFLICT (since MGV-B1, `reportGuideAssignment`): this host's earlier report on it is still open with staff. */
+    /**
+     * CONFLICT (since MGV-B1, `reportGuideAssignment`, `reportMyBookingGuide`): this reporter's earlier report about the
+     * guide on this date is still open with staff.
+     */
     const val GUIDE_REPORT_OPEN = "GUIDE_REPORT_OPEN"
 
     /**
@@ -255,4 +261,7 @@ object ApiErrorReasons {
      * change now.
      */
     const val GUIDE_APPLICATION_APPROVED = "GUIDE_APPLICATION_APPROVED"
+
+    /** CONFLICT (since MGV-B2, `submitMyGuideIdCheck`): the guide's ID is verified already, so no new photos are taken. */
+    const val GUIDE_ID_ALREADY_VERIFIED = "GUIDE_ID_ALREADY_VERIFIED"
 }

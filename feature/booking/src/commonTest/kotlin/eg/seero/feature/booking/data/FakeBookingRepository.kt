@@ -15,17 +15,20 @@ import eg.seero.feature.booking.model.BookingDateChangeOptionsDto
 import eg.seero.feature.booking.model.BookingDepartureDto
 import eg.seero.feature.booking.model.BookingDeparturePlaceDto
 import eg.seero.feature.booking.model.BookingDto
+import eg.seero.feature.booking.model.BookingGuideDto
 import eg.seero.feature.booking.model.BookingHostDto
 import eg.seero.feature.booking.model.BookingPolicyDto
 import eg.seero.feature.booking.model.BookingReviewDto
 import eg.seero.feature.booking.model.BookingTripDto
 import eg.seero.feature.booking.model.BookingTripSummaryDto
+import eg.seero.feature.booking.model.GuideReportReceiptDto
 import eg.seero.feature.booking.model.HeldSeatsDto
 import eg.seero.feature.booking.model.PaymentActionDto
 import eg.seero.feature.booking.model.PaymentStartedDto
 import eg.seero.feature.booking.model.PlaceHoldRequest
 import eg.seero.feature.booking.model.PromoPreviewDto
 import eg.seero.feature.booking.model.PromoPreviewRequest
+import eg.seero.feature.booking.model.ReportBookingGuideRequest
 import eg.seero.feature.booking.model.StartPaymentRequest
 import eg.seero.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +71,10 @@ internal class FakeBookingRepository(
     var changeDate: suspend (ref: String, departureId: String, date: LocalDate?) -> AppResult<BookingDto> = { _, _, _ -> unset() },
     /** The account's `getMe` (MP-M5): none by default, so "Your details" starts empty as before unless a test asks. */
     var accountContact: suspend () -> AccountContactDto? = { null },
+    /** `listMyBookingGuides` (MGV-M1): not served unless a test asks, so no ticket offers "Report a guide". */
+    var bookingGuides: suspend (ref: String) -> AppResult<List<BookingGuideDto>> = { unset() },
+    /** `reportMyBookingGuide` (MGV-M1): not served unless a test asks. */
+    var reportGuide: suspend (ref: String, request: ReportBookingGuideRequest) -> AppResult<GuideReportReceiptDto> = { _, _ -> unset() },
     /** The booking kept on the phone (MO-M1): none by default, so the details wait on the server as before. */
     var keptBooking: suspend (ref: String) -> KeptBooking? = { null },
     signedIn: Boolean = true,
@@ -155,6 +162,23 @@ internal class FakeBookingRepository(
     /** Every options read and every move as `ref to departureId`, in order (MR-M1). */
     val dateOptionReads = mutableListOf<String>()
     val dateChanges = mutableListOf<Pair<String, String>>()
+
+    /** Every guides read and every report sent (MGV-M1), in order. */
+    val guideReads = mutableListOf<String>()
+    val guideReports = mutableListOf<Pair<String, ReportBookingGuideRequest>>()
+
+    override suspend fun bookingGuides(ref: String): AppResult<List<BookingGuideDto>> {
+        guideReads += ref
+        return bookingGuides.invoke(ref)
+    }
+
+    override suspend fun reportGuide(
+        ref: String,
+        request: ReportBookingGuideRequest,
+    ): AppResult<GuideReportReceiptDto> {
+        guideReports += ref to request
+        return reportGuide.invoke(ref, request)
+    }
 
     override suspend fun dateChangeOptions(ref: String): AppResult<BookingDateChangeOptionsDto> {
         dateOptionReads += ref
