@@ -39,6 +39,7 @@ import eg.seero.core.localization.generated.resources.date_sheet_full
 import eg.seero.core.localization.generated.resources.date_sheet_keep
 import eg.seero.core.localization.generated.resources.date_sheet_move
 import eg.seero.core.localization.generated.resources.date_sheet_new_ticket
+import eg.seero.core.localization.generated.resources.date_sheet_no_free
 import eg.seero.core.localization.generated.resources.date_sheet_not_moved
 import eg.seero.core.localization.generated.resources.date_sheet_same_price
 import eg.seero.core.localization.generated.resources.date_sheet_seats
@@ -202,8 +203,13 @@ private fun ConfirmBody(
         booking?.let { SummaryRow(stringResource(Res.string.date_sheet_seats), SeeroFormat.count(it.partySize)) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ConfirmLine(stringResource(Res.string.date_sheet_same_price))
+        // MS-B1b: sold with no free cancellation, so it has none on any date. The server's instants are then the payment
+        // time, never shown as a deadline.
+        if (sheet.noFreeCancellation) {
+            ConfirmLine(stringResource(Res.string.date_sheet_no_free), Modifier.testTag(DATE_SHEET_DEADLINE_TAG))
+        }
         // MR-B1 pending decision (a): a move keeps the earliest free-cancellation deadline; the server says which per date.
-        sheet.deadlineAfter?.let(::cairoDateTime)?.let { at ->
+        sheet.deadlineAfter?.takeUnless { sheet.noFreeCancellation }?.let(::cairoDateTime)?.let { at ->
             val line =
                 if (sheet.deadlineEnded) {
                     stringResource(Res.string.date_sheet_free_ended, moment(at))

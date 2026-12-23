@@ -401,6 +401,7 @@
     <string name="ticket_cancel_action">إلغاء الحجز</string>
     <string name="ticket_cancel_free_until">الإلغاء ببلاش لحد %1$s.</string>
     <string name="ticket_cancel_free_ended">الإلغاء ببلاش خلص يوم %1$s. لو لغيت دلوقتي مش هيرجعلك فلوس.</string>
+    <string name="ticket_cancel_no_free">الحجز ده مفيهوش إلغاء ببلاش. لو لغيته مش هيرجعلك فلوس.</string>
     <string name="ticket_cancel_reason_started">الرحلة بدأت، فمينفعش تلغي الحجز ده خلاص.</string>
     <string name="ticket_cancel_reason_not_cancellable">الحجز ده مينفعش يتلغي من الأبلكيشن.</string>
     <string name="cancel_sheet_title">تلغي الحجز ده؟</string>
@@ -1355,6 +1356,7 @@
     <string name="date_sheet_same_price">مفيش أي فلوس زيادة: السعر زي ما هو.</string>
     <string name="date_sheet_free_until">بعد النقل، الإلغاء ببلاش لحد %1$s.</string>
     <string name="date_sheet_free_ended">بعد النقل، الإلغاء ببلاش يكون خلص (%1$s).</string>
+    <string name="date_sheet_no_free">الحجز ده مفيهوش إلغاء ببلاش، قبل النقل أو بعده.</string>
     <string name="date_sheet_new_ticket">كود الـQR هيتغير: التذكرة القديمة مش هتشتغل. استخدم الجديدة في التطبيق.</string>
     <string name="date_sheet_move">انقل حجزي</string>
     <string name="date_sheet_back">اختار ميعاد تاني</string>

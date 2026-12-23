@@ -158,6 +158,38 @@ class ChangeDateViewModelTest {
         }
 
     @Test
+    fun `MS-B1b - a booking sold with no free cancellation - the confirm step says so - the payment time is no deadline`() =
+        runViewModelTest {
+            val server = Server().apply { options = AppResult.Success(DateChangeFixtures.open(freeCancellation = false)) }
+            val vm = details(repository(server).apply { ticketClock = { Instant.parse("2026-10-02T10:00:00Z") } })
+            advanceUntilIdle()
+
+            vm.openDateChange()
+            assertTrue(assertNotNull(vm.uiState.value.dateSheet).noFreeCancellation, "the picker's sheet knows it from the options")
+            vm.pickAndReview(OCT_31)
+            advanceUntilIdle()
+
+            val sheet = assertNotNull(vm.uiState.value.dateSheet)
+            assertEquals(DateSheetStage.Confirm, sheet.stage)
+            assertTrue(sheet.noFreeCancellation)
+            assertTrue(sheet.canConfirm, "no free cancellation does not stop a move")
+        }
+
+    @Test
+    fun `an older server's options - no flag - keep the deadline after the move`() =
+        runViewModelTest {
+            val vm = details(repository())
+            advanceUntilIdle()
+
+            vm.pickAndReview()
+            advanceUntilIdle()
+
+            val sheet = assertNotNull(vm.uiState.value.dateSheet)
+            assertFalse(sheet.noFreeCancellation)
+            assertEquals(DateChangeFixtures.DEADLINE, sheet.deadlineAfter)
+        }
+
+    @Test
     fun `a move replaces the ticket - its old code forgotten and the new one read - and the options read again`() =
         runViewModelTest {
             val server = Server()

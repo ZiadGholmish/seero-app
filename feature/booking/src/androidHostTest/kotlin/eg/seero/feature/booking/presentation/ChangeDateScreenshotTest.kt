@@ -11,9 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import eg.seero.core.common.locale.AppLanguage
 import eg.seero.core.common.result.AppResult
 import eg.seero.core.designsystem.components.SEERO_LOTTIE_READY_TAG
@@ -110,6 +112,36 @@ class ChangeDateScreenshotTest {
     @Test
     fun confirmEndedEnglish() = shootSheet(AppLanguage.ENGLISH, "date_sheet_confirm_ended", confirm.copy(deadlineEnded = true))
 
+    /** MS-B1b: sold with no free cancellation: the confirm step says so on any date, never the payment time. */
+    @Config(qualifiers = "en-w360dp-h800dp-xhdpi")
+    @Test
+    fun confirmNoFreeArabic() = shootSheet(AppLanguage.ARABIC, "date_sheet_confirm_no_free", confirmNoFree)
+
+    @Config(qualifiers = "en-w360dp-h800dp-xhdpi")
+    @Test
+    fun confirmNoFreeEnglish() = shootSheet(AppLanguage.ENGLISH, "date_sheet_confirm_no_free", confirmNoFree)
+
+    @Config(qualifiers = "en-w360dp-h800dp-xhdpi")
+    @Test
+    fun confirmNoFreeDarkArabic() = shootSheet(AppLanguage.ARABIC, "date_sheet_confirm_no_free", confirmNoFree, SeeroThemeName.Dark)
+
+    @Config(qualifiers = "en-w360dp-h800dp-xhdpi")
+    @Test
+    fun confirmNoFreeDarkEnglish() = shootSheet(AppLanguage.ENGLISH, "date_sheet_confirm_no_free", confirmNoFree, SeeroThemeName.Dark)
+
+    @Config(qualifiers = "en-w360dp-h800dp-xhdpi")
+    @Test
+    fun `no free cancellation - the confirm line says so - no time - even judged as ended`() {
+        // review() judges the payment time as past; the flag still wins over "has already ended (…)".
+        setThemed(AppLanguage.ENGLISH, Alignment.BottomCenter) {
+            DateSheetContent(confirmNoFree.copy(deadlineEnded = true), booking(AppLanguage.ENGLISH))
+        }
+        compose
+            .onNodeWithTag(DATE_SHEET_DEADLINE_TAG)
+            .assertTextEquals("This booking has no free cancellation, before or after the move.")
+        compose.onNodeWithText("09:30", substring = true).assertDoesNotExist()
+    }
+
     @Config(qualifiers = "en-w360dp-h1000dp-xhdpi")
     @Test
     fun staleArabic() = shootSheet(AppLanguage.ARABIC, "date_sheet_stale", stale)
@@ -145,6 +177,8 @@ class ChangeDateScreenshotTest {
     fun refusedEnglish() = shootSheet(AppLanguage.ENGLISH, "date_sheet_refused", refused)
 
     private val confirm = DateSheet(DateChangeFixtures.open(), selectedId = OCT_17, stage = DateSheetStage.Confirm)
+    private val confirmNoFree =
+        DateSheet(DateChangeFixtures.open(freeCancellation = false), selectedId = OCT_17, stage = DateSheetStage.Confirm)
     private val stale = DateSheet(DateChangeFixtures.open(), selectedId = OCT_17, problem = DateProblem.Stale)
     private val unavailable =
         DateSheet(DateChangeFixtures.open(ids = listOf(DateChangeFixtures.OCT_31)), problem = DateProblem.Unavailable)
@@ -229,14 +263,18 @@ class ChangeDateScreenshotTest {
         language: AppLanguage,
         golden: String,
         sheet: DateSheet,
+        theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
     ) {
-        setThemed(language, Alignment.BottomCenter) { DateSheetContent(sheet, booking(language)) }
-        compose.captureScreenshot("${golden}_${language.tag}")
+        setThemed(language, Alignment.BottomCenter, theme) { DateSheetContent(sheet, booking(language)) }
+        // Light keeps its old golden names; only a dark shot says so.
+        val dark = if (theme == SeeroThemeName.Dark) "_dark" else ""
+        compose.captureScreenshot("${golden}${dark}_${language.tag}")
     }
 
     private fun setThemed(
         language: AppLanguage,
         alignment: Alignment = Alignment.TopStart,
+        theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
         content: @Composable () -> Unit,
     ) {
         val arabic = language == AppLanguage.ARABIC
@@ -244,7 +282,7 @@ class ChangeDateScreenshotTest {
             ProvideAppLanguage(language) {
                 SeeroTheme(
                     locale = if (arabic) SeeroLocale.Arabic else SeeroLocale.English,
-                    theme = SeeroThemeName.LakeBurullus,
+                    theme = theme,
                     reducedMotion = true,
                 ) {
                     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {

@@ -68,6 +68,23 @@ class CancelBookingViewModelTest {
         }
 
     @Test
+    fun `MS-B1b - a booking sold with no free cancellation - the details and the sheet say so - never the payment time as a deadline`() =
+        runViewModelTest {
+            val noFree = BookingFixtures.quote(tier = "NONE", suggested = 0, freeCancellation = false)
+            val vm = vm(repository(quote = { AppResult.Success(noFree) }))
+            advanceUntilIdle()
+
+            val offered = assertIs<CancelOffer.Quoted>(vm.uiState.value.cancelOffer).quote
+            assertEquals(CancelDeadline.NoFreeCancellation, offered.cancelDeadline)
+
+            vm.openCancel()
+            advanceUntilIdle()
+            val sheet = assertNotNull(vm.uiState.value.cancelSheet)
+            assertEquals(CancelDeadline.NoFreeCancellation, sheet.quote.cancelDeadline)
+            assertTrue(sheet.canConfirm, "no free cancellation still lets the traveller cancel, for no refund")
+        }
+
+    @Test
     fun `opening reads the quote again before it can be confirmed`() =
         runViewModelTest {
             var quote = BookingFixtures.quote()

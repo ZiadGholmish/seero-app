@@ -20,15 +20,19 @@ internal object DateChangeFixtures {
         changesLeft: Int = 2,
         current: String = CURRENT,
         ids: List<String> = listOf(OCT_17, OCT_31),
+        freeCancellation: Boolean? = null,
     ): BookingDateChangeOptionsDto {
         val dates = BookingFixtures.saturdays().filter { it.id in ids }
+        // MS-B1b: with no free cancellation every instant is the payment time, not a deadline.
+        val deadline = if (freeCancellation == false) BookingFixtures.PAID_AT else DEADLINE
         return BookingDateChangeOptionsDto(
             allowed = true,
             changesLeft = changesLeft,
             currentDepartureId = current,
             dates = dates,
-            freeCancellationUntil = DEADLINE,
-            freeCancellationUntilAfter = dates.map { DateChangeDeadlineDto(it.id, DEADLINE) },
+            freeCancellationUntil = deadline,
+            freeCancellationUntilAfter = dates.map { DateChangeDeadlineDto(it.id, deadline) },
+            freeCancellation = freeCancellation,
         )
     }
 

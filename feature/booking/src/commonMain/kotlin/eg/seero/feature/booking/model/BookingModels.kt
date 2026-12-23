@@ -81,6 +81,9 @@ internal data class ChangePickupRequest(
  * may move to another date of its trip now, and to which. [reason] is the contract's `DateChangeBlock` as a string, so a
  * value added later cannot fail the decode (it reads as "cannot move"). [dates] are `Departure`s at the price the booking
  * paid, empty when not [allowed]. [freeCancellationUntilAfter] has one entry per date, matched by its departure id.
+ * [freeCancellation] (MS-B1b, always sent since; absent from an older server = true): false when the booking was sold with
+ * no free cancellation (a 0-day window), wherever it moves. The instants are then the moment it was paid, already past,
+ * not deadlines: the sheet says "no free cancellation" instead ([noFreeCancellation]).
  */
 @Serializable
 internal data class BookingDateChangeOptionsDto(
@@ -91,7 +94,11 @@ internal data class BookingDateChangeOptionsDto(
     val dates: List<BookingDepartureDto> = emptyList(),
     val freeCancellationUntil: String,
     val freeCancellationUntilAfter: List<DateChangeDeadlineDto> = emptyList(),
-)
+    val freeCancellation: Boolean? = null,
+) {
+    /** Only the server's explicit false: an older server leaves the flag out and every booking then has its deadline. */
+    val noFreeCancellation: Boolean get() = freeCancellation == false
+}
 
 /** openapi `DateChangeDeadline` (MR-B1): an offered date and the free-cancellation deadline the booking would have there. */
 @Serializable
@@ -374,6 +381,9 @@ internal data class BookingCancellationDto(
  * [tier] (`FULL`, `NONE`, `CALLED_OFF`, `NOT_PAID`) and [reason] (`DEPARTURE_STARTED`, `BOOKING_NOT_CANCELLABLE`, absent
  * when [cancellable] or already cancelled) are strings, as [BookingDto.status]. [suggestedRefund] and [paid] are the
  * server's money; [fullRefundUntil] an ISO-8601 instant (Cairo offset). The app never works a refund out itself.
+ * [freeCancellation] (MS-B1b, always sent since; absent from an older server = true): false when the booking was sold with
+ * no free cancellation (a 0-day window). The tier is then never `FULL`, and [fullRefundUntil] is the moment it was paid,
+ * not a deadline: the line says "no free cancellation" instead ([noFreeCancellation]).
  */
 @Serializable
 internal data class BookingCancellationQuoteDto(
@@ -385,7 +395,11 @@ internal data class BookingCancellationQuoteDto(
     val fullRefundUntil: String,
     val cancellable: Boolean,
     val reason: String? = null,
-)
+    val freeCancellation: Boolean? = null,
+) {
+    /** Only the server's explicit false: an older server leaves the flag out and every booking then has its deadline. */
+    val noFreeCancellation: Boolean get() = freeCancellation == false
+}
 
 /**
  * openapi `CancelMyBookingRequest` (M6-B10): the guest's proof of ownership when no customer token is sent. The details

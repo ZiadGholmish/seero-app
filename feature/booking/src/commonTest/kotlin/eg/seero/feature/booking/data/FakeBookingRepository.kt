@@ -422,22 +422,29 @@ internal object BookingFixtures {
     /**
      * openapi `BookingCancellationQuote` (M6-B10; the contract has no example, so field for field from the schema): the
      * fixture's paid 900 EGP booking, all of it back until 72 hours before its 05:00 departure on 10 Oct (Cairo).
+     * [freeCancellation] null is an older server (no flag); false is MS-B1b's booking sold with no free cancellation, whose
+     * `fullRefundUntil` is then the payment time (as the server sends it).
      */
     fun quote(
         cancellable: Boolean = true,
         tier: String = "FULL",
         suggested: Long = 900,
         reason: String? = null,
+        freeCancellation: Boolean? = null,
     ) = BookingCancellationQuoteDto(
         ref = "BRL-7K4M2X9P",
         status = "CONFIRMED",
         tier = tier,
         paid = MoneyDto(amount = 900, currencyCode = "EGP"),
         suggestedRefund = MoneyDto(amount = suggested, currencyCode = "EGP"),
-        fullRefundUntil = "2026-10-07T05:00:00+03:00",
+        fullRefundUntil = if (freeCancellation == false) PAID_AT else "2026-10-07T05:00:00+03:00",
         cancellable = cancellable,
         reason = reason,
+        freeCancellation = freeCancellation,
     )
+
+    /** When the fixture's booking was paid: what MS-B1b sends in place of a deadline when there is no free cancellation. */
+    const val PAID_AT = "2026-10-01T09:30:00+03:00"
 
     /** openapi `BookingCancellation` (M6-B10, from the schema): cancelled by its traveller, the refund as given. */
     fun cancellation(

@@ -77,6 +77,9 @@ internal data class DateSheet(
     val deadlineAfter: String?
         get() = selectedId?.let { id -> options.freeCancellationUntilAfter.firstOrNull { it.departureId == id }?.freeCancellationUntil }
 
+    /** MS-B1b: the booking was sold with no free cancellation, so the confirm step says so instead of any deadline. */
+    val noFreeCancellation: Boolean get() = options.noFreeCancellation
+
     /** "Continue" on the picker: a date is picked and the server has not said this booking cannot move. */
     val canReview: Boolean get() = !sending && selected != null && problem !is DateProblem.Refused
 

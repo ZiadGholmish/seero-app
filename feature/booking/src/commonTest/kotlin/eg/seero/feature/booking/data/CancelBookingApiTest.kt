@@ -66,6 +66,34 @@ class CancelBookingApiTest {
         }
 
     @Test
+    fun `a quote from an older server - no freeCancellation flag - reads as having free cancellation`() =
+        runTest {
+            val quote = (repository(QUOTE).cancellationQuote(REF) as AppResult.Success).data
+
+            assertNull(quote.freeCancellation)
+            assertEquals(false, quote.noFreeCancellation)
+        }
+
+    @Test
+    fun `MS-B1b - a quote with freeCancellation false decodes - the instant still required - read as no free cancellation`() =
+        runTest {
+            val quote = (repository(QUOTE_NO_FREE).cancellationQuote(REF) as AppResult.Success).data
+
+            assertEquals(BookingFixtures.quote(tier = "NONE", suggested = 0, freeCancellation = false), quote)
+            assertTrue(quote.noFreeCancellation)
+        }
+
+    @Test
+    fun `MS-B1b - freeCancellation true reads as having free cancellation`() =
+        runTest {
+            val payload = QUOTE.replace("\"cancellable\":true", "\"cancellable\":true,\"freeCancellation\":true")
+            val quote = (repository(payload).cancellationQuote(REF) as AppResult.Success).data
+
+            assertEquals(true, quote.freeCancellation)
+            assertEquals(false, quote.noFreeCancellation)
+        }
+
+    @Test
     fun `a quote saying no carries its reason`() =
         runTest {
             val result = repository(QUOTE_STARTED).cancellationQuote(REF)
@@ -157,6 +185,14 @@ class CancelBookingApiTest {
             {"success":true,"data":{"ref":"BRL-7K4M2X9P","status":"CONFIRMED","tier":"FULL",
             "paid":{"amount":900,"currency":"EGP"},"suggestedRefund":{"amount":900,"currency":"EGP"},
             "fullRefundUntil":"2026-10-07T05:00:00+03:00","cancellable":true},"error":null}
+            """.trimIndent()
+
+        /** MS-B1b: sold with no free cancellation (a 0-day window); `fullRefundUntil` is the payment time, already past. */
+        val QUOTE_NO_FREE =
+            """
+            {"success":true,"data":{"ref":"BRL-7K4M2X9P","status":"CONFIRMED","tier":"NONE",
+            "paid":{"amount":900,"currency":"EGP"},"suggestedRefund":{"amount":0,"currency":"EGP"},
+            "fullRefundUntil":"2026-10-01T09:30:00+03:00","cancellable":true,"freeCancellation":false},"error":null}
             """.trimIndent()
 
         val QUOTE_STARTED =

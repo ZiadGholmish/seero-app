@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -86,6 +87,24 @@ class ChangeDateApiTest {
             assertEquals(listOf(TARGET), options.dates.map { it.id })
             assertEquals(LocalDate(2026, 10, 17), options.dates.single().date)
             assertEquals(TARGET, options.freeCancellationUntilAfter.single().departureId)
+        }
+
+    @Test
+    fun `options from an older server - no freeCancellation flag - read as having free cancellation`() =
+        runTest {
+            val options = (repository(OPTIONS).dateChangeOptions(REF) as AppResult.Success).data
+            assertNull(options.freeCancellation)
+            assertFalse(options.noFreeCancellation)
+        }
+
+    @Test
+    fun `MS-B1b - options with freeCancellation false decode - every instant still there - read as no free cancellation`() =
+        runTest {
+            val options = (repository(OPTIONS_NO_FREE).dateChangeOptions(REF) as AppResult.Success).data
+            assertEquals(false, options.freeCancellation)
+            assertTrue(options.noFreeCancellation)
+            assertEquals(PAID_AT, options.freeCancellationUntil)
+            assertEquals(listOf(PAID_AT), options.freeCancellationUntilAfter.map { it.freeCancellationUntil })
         }
 
     @Test
@@ -180,6 +199,19 @@ class ChangeDateApiTest {
             "seatsRemaining":6,"capacity":18,"soldOut":false,"bookable":true,"price":{"amount":450,"currency":"EGP"}}],
             "freeCancellationUntil":"2026-10-07T05:00:00+03:00",
             "freeCancellationUntilAfter":[{"departureId":"$TARGET","freeCancellationUntil":"2026-10-07T05:00:00+03:00"}]},
+            "error":null}
+            """.trimIndent()
+
+        /** MS-B1b: sold with no free cancellation; each instant is the payment time, not a deadline. */
+        const val PAID_AT = "2026-10-01T09:30:00+03:00"
+        val OPTIONS_NO_FREE =
+            """
+            {"success":true,"data":{"allowed":true,"changesLeft":2,"currentDepartureId":"$CURRENT",
+            "dates":[{"id":"$TARGET","date":"2026-10-17","dayLabel":"السبت 17 أكتوبر","departTime":"05:00","returnTime":"22:00",
+            "seatsRemaining":6,"capacity":18,"soldOut":false,"bookable":true,"price":{"amount":450,"currency":"EGP"}}],
+            "freeCancellationUntil":"$PAID_AT",
+            "freeCancellationUntilAfter":[{"departureId":"$TARGET","freeCancellationUntil":"$PAID_AT"}],
+            "freeCancellation":false},
             "error":null}
             """.trimIndent()
 

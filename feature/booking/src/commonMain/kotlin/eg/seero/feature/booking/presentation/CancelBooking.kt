@@ -85,6 +85,40 @@ internal fun newCancelKey(): String = Uuid.random().toString()
 
 private const val SERVER_ERROR_FLOOR = 500
 
+/** The quote's free-cancellation line, as the server put it; [BookingCancellationQuoteDto.cancelDeadline] picks it. */
+internal sealed interface CancelDeadline {
+    /** FULL: everything back until [at] (Cairo wall time). */
+    data class Until(
+        val at: LocalDateTime,
+    ) : CancelDeadline
+
+    /** NONE: the deadline at [at] has passed, nothing back. */
+    data class Ended(
+        val at: LocalDateTime,
+    ) : CancelDeadline
+
+    /** MS-B1b: sold with no free cancellation at all (the instant is the payment time, not a deadline, so none is shown). */
+    data object NoFreeCancellation : CancelDeadline
+}
+
+/**
+ * The line under the refund: until / ended for FULL / NONE, "no free cancellation" when the server says the booking never
+ * had any. Nothing for CALLED_OFF (a called-off date gives everything back, whatever the window) or NOT_PAID, and nothing
+ * for a FULL quote flagged with no free cancellation (the server never sends it; the amount alone is then the truth).
+ */
+internal val BookingCancellationQuoteDto.cancelDeadline: CancelDeadline?
+    get() =
+        when (tier) {
+            TIER_FULL -> if (noFreeCancellation) null else cairoDateTime(fullRefundUntil)?.let(CancelDeadline::Until)
+            TIER_NONE ->
+                if (noFreeCancellation) CancelDeadline.NoFreeCancellation else cairoDateTime(fullRefundUntil)?.let(CancelDeadline::Ended)
+            else -> null
+        }
+
+// openapi `BookingCancellationQuote.tier` values the line reads.
+internal const val TIER_FULL = "FULL"
+internal const val TIER_NONE = "NONE"
+
 /** An ISO-8601 instant from the server (Cairo offset), as a Cairo wall time to show; null if it does not parse. */
 internal fun cairoDateTime(iso: String?): LocalDateTime? {
     if (iso == null) return null

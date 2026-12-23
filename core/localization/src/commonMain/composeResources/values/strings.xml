@@ -364,6 +364,7 @@
     <string name="ticket_cancel_action">Cancel booking</string>
     <string name="ticket_cancel_free_until">Free cancellation until %1$s.</string>
     <string name="ticket_cancel_free_ended">Free cancellation ended %1$s. Cancelling now gives no refund.</string>
+    <string name="ticket_cancel_no_free">This booking has no free cancellation. Cancelling it gives no refund.</string>
     <string name="ticket_cancel_reason_started">The trip has started, so this booking can’t be cancelled any more.</string>
     <string name="ticket_cancel_reason_not_cancellable">This booking can’t be cancelled in the app.</string>
     <string name="cancel_sheet_title">Cancel this booking?</string>
@@ -1291,6 +1292,7 @@
     <string name="date_sheet_same_price">No extra charge: the price stays the same.</string>
     <string name="date_sheet_free_until">After the move, free cancellation ends %1$s.</string>
     <string name="date_sheet_free_ended">After the move, free cancellation has already ended (%1$s).</string>
+    <string name="date_sheet_no_free">This booking has no free cancellation, before or after the move.</string>
     <string name="date_sheet_new_ticket">Your QR code changes: the old ticket stops working. Use the new one in the app.</string>
     <string name="date_sheet_move">Move my booking</string>
     <string name="date_sheet_back">Pick another date</string>

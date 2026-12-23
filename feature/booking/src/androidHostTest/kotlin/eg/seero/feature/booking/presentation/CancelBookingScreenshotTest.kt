@@ -73,6 +73,13 @@ class CancelBookingScreenshotTest {
     fun cancellableDarkEnglish() =
         shootDetails(AppLanguage.ENGLISH, "cancel_offer", confirmed(), BookingFixtures.quote(), SeeroThemeName.Dark)
 
+    /** MS-B1b: the way in on a booking sold with no free cancellation says so above "Cancel booking". */
+    @Test
+    fun noFreeArabic() = shootDetails(AppLanguage.ARABIC, "cancel_offer_no_free", confirmed(), NO_FREE)
+
+    @Test
+    fun noFreeEnglish() = shootDetails(AppLanguage.ENGLISH, "cancel_offer_no_free", confirmed(), NO_FREE)
+
     /** The trip has started: no button, the server's reason in one line. */
     @Test
     fun startedArabic() = shootDetails(AppLanguage.ARABIC, "cancel_started", confirmed(), STARTED)
@@ -143,6 +150,21 @@ class CancelBookingScreenshotTest {
     @Test
     fun sheetNoRefundDarkEnglish() =
         shootSheet(AppLanguage.ENGLISH, "cancel_sheet_none", CancelSheet(NONE, checking = false), SeeroThemeName.Dark)
+
+    /** MS-B1b: sold with no free cancellation (a 0-day window): the server's 0 and "no free cancellation", no time. */
+    @Test
+    fun sheetNoFreeArabic() = shootSheet(AppLanguage.ARABIC, "cancel_sheet_no_free", CancelSheet(NO_FREE, checking = false))
+
+    @Test
+    fun sheetNoFreeEnglish() = shootSheet(AppLanguage.ENGLISH, "cancel_sheet_no_free", CancelSheet(NO_FREE, checking = false))
+
+    @Test
+    fun sheetNoFreeDarkArabic() =
+        shootSheet(AppLanguage.ARABIC, "cancel_sheet_no_free", CancelSheet(NO_FREE, checking = false), SeeroThemeName.Dark)
+
+    @Test
+    fun sheetNoFreeDarkEnglish() =
+        shootSheet(AppLanguage.ENGLISH, "cancel_sheet_no_free", CancelSheet(NO_FREE, checking = false), SeeroThemeName.Dark)
 
     /** No clear answer: it says so, and "Try again" sends the same cancel. */
     @Test
@@ -221,6 +243,25 @@ class CancelBookingScreenshotTest {
         compose.onNodeWithTag(TICKET_CANCEL_TAG).performScrollTo().performClick()
         compose.waitForIdle()
         assertNotNull(vm.uiState.value.cancelSheet)
+    }
+
+    /** MS-B1b: no free cancellation is said in words; the payment time the server sends is never shown as a deadline. */
+    @Test
+    fun `no free cancellation - the details say so - no time`() {
+        setDetails(AppLanguage.ENGLISH, SeeroThemeName.LakeBurullus, viewModel(confirmed(), NO_FREE))
+        compose
+            .onNodeWithTag(TICKET_CANCEL_DEADLINE_TAG)
+            .performScrollTo()
+            .assertTextEquals("This booking has no free cancellation. Cancelling it gives no refund.")
+    }
+
+    @Test
+    fun `no free cancellation - the sheet says so in Arabic - no time`() {
+        setThemed(AppLanguage.ARABIC, SeeroThemeName.LakeBurullus, Alignment.BottomCenter) {
+            CancelSheetContent(CancelSheet(NO_FREE, checking = false))
+        }
+        compose.onNodeWithText("الحجز ده مفيهوش إلغاء ببلاش. لو لغيته مش هيرجعلك فلوس.").assertExists()
+        compose.onNodeWithText("09:30", substring = true).assertDoesNotExist()
     }
 
     /** Straight after paying the page is the confirmation: no cancel there, only on the details. */
@@ -343,6 +384,7 @@ class CancelBookingScreenshotTest {
         val STARTED =
             BookingFixtures.quote(cancellable = false, tier = "NONE", suggested = 0, reason = ApiErrorReasons.DEPARTURE_STARTED)
         val NONE = BookingFixtures.quote(tier = "NONE", suggested = 0)
+        val NO_FREE = BookingFixtures.quote(tier = "NONE", suggested = 0, freeCancellation = false)
         val UNCLEAR = CancelSheet(BookingFixtures.quote(), checking = false, problem = CancelProblem.Unclear)
         val STAFF = BookingFixtures.cancellation(refundStatus = "REQUESTED", expectedBy = null, initiator = "STAFF")
         val DONE = BookingFixtures.cancellation(refundStatus = "SUCCEEDED", expectedBy = "2026-10-12T00:00:00+03:00")

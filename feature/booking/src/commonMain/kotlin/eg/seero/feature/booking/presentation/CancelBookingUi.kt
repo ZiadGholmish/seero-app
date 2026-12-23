@@ -42,6 +42,7 @@ import eg.seero.core.localization.generated.resources.cancel_sheet_unclear
 import eg.seero.core.localization.generated.resources.ticket_cancel_action
 import eg.seero.core.localization.generated.resources.ticket_cancel_free_ended
 import eg.seero.core.localization.generated.resources.ticket_cancel_free_until
+import eg.seero.core.localization.generated.resources.ticket_cancel_no_free
 import eg.seero.core.localization.generated.resources.ticket_cancel_reason_not_cancellable
 import eg.seero.core.localization.generated.resources.ticket_cancel_reason_started
 import eg.seero.core.localization.generated.resources.ticket_refund_done
@@ -261,16 +262,18 @@ internal fun refundStatusLine(cancellation: BookingCancellationDto): String {
     }
 }
 
-/** "Free cancellation until Thu 20 Nov, 05:00" (FULL) or "… ended …" (NONE); nothing for any other tier. */
+/**
+ * "Free cancellation until Thu 20 Nov, 05:00" (FULL), "… ended …" (NONE), or "This booking has no free cancellation"
+ * (MS-B1b, no time: the server's instant is then only the payment time); nothing for any other tier.
+ */
 @Composable
-private fun deadlineLine(quote: BookingCancellationQuoteDto): String? {
-    val until = cairoDateTime(quote.fullRefundUntil)?.let { moment(it) } ?: return null
-    return when (quote.tier) {
-        TIER_FULL -> stringResource(Res.string.ticket_cancel_free_until, until)
-        TIER_NONE -> stringResource(Res.string.ticket_cancel_free_ended, until)
-        else -> null
+private fun deadlineLine(quote: BookingCancellationQuoteDto): String? =
+    when (val deadline = quote.cancelDeadline) {
+        is CancelDeadline.Until -> stringResource(Res.string.ticket_cancel_free_until, moment(deadline.at))
+        is CancelDeadline.Ended -> stringResource(Res.string.ticket_cancel_free_ended, moment(deadline.at))
+        CancelDeadline.NoFreeCancellation -> stringResource(Res.string.ticket_cancel_no_free)
+        null -> null
     }
-}
 
 /** Why the server says no; null for no reason (an already cancelled booking says so in its header). */
 @Composable
@@ -300,9 +303,7 @@ private fun CancelLine(
     )
 }
 
-// openapi `BookingCancellationQuote.tier` and `BookingCancellation.refundStatus` values this file names.
-private const val TIER_FULL = "FULL"
-private const val TIER_NONE = "NONE"
+// openapi `BookingCancellation.refundStatus` values this file names.
 private const val REFUND_REQUESTED = "REQUESTED"
 private const val REFUND_SUCCEEDED = "SUCCEEDED"
 private const val REFUND_FAILED = "FAILED"
