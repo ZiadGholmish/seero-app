@@ -57,7 +57,9 @@ import eg.seero.core.localization.generated.resources.trip_cta_continue
 import eg.seero.core.localization.generated.resources.trip_cta_no_dates
 import eg.seero.core.localization.generated.resources.trip_cta_sold_out
 import eg.seero.core.localization.generated.resources.trip_dates_empty
-import eg.seero.core.localization.generated.resources.trip_policy_cancellation
+import eg.seero.core.localization.generated.resources.trip_policy_cancellation_days
+import eg.seero.core.localization.generated.resources.trip_policy_cancellation_hours
+import eg.seero.core.localization.generated.resources.trip_policy_cancellation_none
 import eg.seero.core.localization.generated.resources.trip_policy_units
 import eg.seero.core.localization.generated.resources.trip_sold_out_alternative
 import eg.seero.core.localization.generated.resources.trip_sold_out_alternative_same_price
@@ -68,10 +70,12 @@ import eg.seero.core.network.MoneyDto
 import eg.seero.feature.tripdetails.model.DepartureDto
 import eg.seero.feature.tripdetails.model.PolicyDto
 import eg.seero.feature.tripdetails.model.laterReturnDate
+import eg.seero.feature.tripdetails.presentation.CancellationWindow
 import eg.seero.feature.tripdetails.presentation.DateAvailability
 import eg.seero.feature.tripdetails.presentation.TripCta
 import eg.seero.feature.tripdetails.presentation.WaitlistOutcome
 import eg.seero.feature.tripdetails.presentation.availability
+import eg.seero.feature.tripdetails.presentation.cancellationWindow
 import eg.seero.feature.tripdetails.presentation.isSelectable
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -381,19 +385,32 @@ private fun SoldOutNotice(
     }
 }
 
-/** The cancellation rule from the server's policy, then the units line. No child fare (D1): every seat is charged. */
+/**
+ * The cancellation rule from the server's policy, then the units line. No child fare (D1): every seat is charged.
+ * Internal for its screenshot test (MS-M1: 0, 1, 3 and 5 days), which shoots it alone rather than scrolling the page.
+ */
 @Composable
-private fun PolicyNote(
+internal fun PolicyNote(
     policy: PolicyDto,
     modifier: Modifier = Modifier,
 ) {
     val color = SeeroTheme.colors.onSurfaceSecondary
     val style = MaterialTheme.typography.labelMedium
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
-        policy.freeCancellationHours?.let { Text(stringResource(Res.string.trip_policy_cancellation, it), style = style, color = color) }
+        cancellationLine(policy.cancellationWindow())?.let { Text(it, style = style, color = color) }
         Text(stringResource(Res.string.trip_policy_units), style = style, color = color)
     }
 }
+
+/** The window in days (MS-M1), "no free cancellation" at 0, hours only for an older server's odd window. */
+@Composable
+private fun cancellationLine(window: CancellationWindow?): String? =
+    when (window) {
+        null -> null
+        CancellationWindow.None -> stringResource(Res.string.trip_policy_cancellation_none)
+        is CancellationWindow.Days -> pluralStringResource(Res.plurals.trip_policy_cancellation_days, window.days, window.days)
+        is CancellationWindow.Hours -> pluralStringResource(Res.plurals.trip_policy_cancellation_hours, window.hours, window.hours)
+    }
 
 /**
  * The small print while the trip loads (MV-M7): the cancellation rule is the trip's and shimmers; the units line is

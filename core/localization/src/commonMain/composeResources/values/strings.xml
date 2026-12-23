@@ -99,7 +99,16 @@
     <string name="trip_waitlist_seats_opened">Seats just opened up on %1$s. You can book it now.</string>
     <string name="trip_waitlist_date_closed">%1$s can’t be booked any more. Pick another date.</string>
     <string name="trip_dates_empty">No dates are open yet.</string>
-    <string name="trip_policy_cancellation">Free cancellation up to %1$d hours before departure.</string>
+    <!-- MS-M1: the window staff set in the console, in days (0 = none); hours only when an older server's window is not whole days. -->
+    <string name="trip_policy_cancellation_none">No free cancellation.</string>
+    <plurals name="trip_policy_cancellation_days">
+        <item quantity="one">Free cancellation up to %1$d day before departure.</item>
+        <item quantity="other">Free cancellation up to %1$d days before departure.</item>
+    </plurals>
+    <plurals name="trip_policy_cancellation_hours">
+        <item quantity="one">Free cancellation up to %1$d hour before departure.</item>
+        <item quantity="other">Free cancellation up to %1$d hours before departure.</item>
+    </plurals>
     <string name="trip_policy_units">Prices in EGP, times Cairo (24h).</string>
     <string name="trip_bar_per_person">Per person</string>
     <string name="trip_cta_choose_date">Choose a date</string>

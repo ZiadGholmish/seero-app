@@ -110,11 +110,16 @@ internal data class ChangeBookingDateRequest(
     val date: LocalDate? = null,
 )
 
-/** openapi `TripDetail.policy`. [maxPartySize] is the stepper's upper bound (`policy.maxPartySize`). */
+/**
+ * openapi `TripDetail.policy`. [maxPartySize] is the stepper's upper bound (`policy.maxPartySize`). The free-cancellation
+ * window ([freeCancellationDays] since MS-B1, [freeCancellationHours] before) is decoded but not shown here: the trip page
+ * states it, and a paid booking's own deadline comes as an instant (`fullRefundUntil`, `freeCancellationUntil`).
+ */
 @Serializable
 internal data class BookingPolicyDto(
     val freeCancellationHours: Int? = null,
     val maxPartySize: Int? = null,
+    val freeCancellationDays: Int? = null,
 )
 
 /**

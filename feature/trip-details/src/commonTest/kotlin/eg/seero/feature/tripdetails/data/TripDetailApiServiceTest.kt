@@ -117,6 +117,7 @@ class TripDetailApiServiceTest {
             )
 
             assertEquals(72, trip.policy?.freeCancellationHours)
+            assertEquals(3, trip.policy?.freeCancellationDays)
             assertEquals(6, trip.gallery.size)
             assertEquals(
                 listOf("avif", "webp", "jpeg"),
@@ -157,6 +158,9 @@ class TripDetailApiServiceTest {
             assertEquals("إيه اللي تجيبه معاك", trip.tips.first().title)
             // M4-B10: the host's name follows Accept-Language too; the app shows it as served.
             assertEquals("أشرف البحر", trip.host?.name)
+            // A server from before MS-B1: the window in hours only, no days.
+            assertEquals(72, trip.policy?.freeCancellationHours)
+            assertEquals(null, trip.policy?.freeCancellationDays)
             val dates = success(service(TripDetailPayloads.arabicDepartures, language = "ar").departuresFor("burullus-dawn"))
             assertEquals("السبت 10 أكتوبر", dates.first().dayLabel)
         }

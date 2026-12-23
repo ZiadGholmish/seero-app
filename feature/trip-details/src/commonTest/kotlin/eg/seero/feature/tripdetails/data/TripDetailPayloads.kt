@@ -337,6 +337,7 @@ internal object TripDetailPayloads {
   ],
   "policy": {
    "freeCancellationHours": 72,
+   "freeCancellationDays": 3,
    "maxPartySize": 6
   },
   "gallery": [

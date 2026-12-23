@@ -170,14 +170,16 @@ internal data class ReviewsDto(
 )
 
 /**
- * The rules the booking engine applies, stated on the page (from the backend's policy config). Every
+ * The rules the booking engine applies, stated on the page (openapi `TripDetail.policy`). Every
  * seat is charged the trip's price whatever the passenger's age (product decision D1), so there is no
- * child rule to state.
+ * child rule to state. Since MS-B1 staff set the free-cancellation window in days in the console
+ * ([freeCancellationDays], 0 = none); [freeCancellationHours] is the same window × 24, all an older server sends.
  */
 @Serializable
 internal data class PolicyDto(
     val freeCancellationHours: Int? = null,
     val maxPartySize: Int? = null,
+    val freeCancellationDays: Int? = null,
 )
 
 /** Link-preview fields; the app does not render them. */

@@ -96,7 +96,23 @@
     <string name="trip_waitlist_seats_opened">فضيت أماكن يوم %1$s. تقدر تحجز دلوقتي.</string>
     <string name="trip_waitlist_date_closed">يوم %1$s مبقاش متاح للحجز. اختار تاريخ تاني.</string>
     <string name="trip_dates_empty">مفيش مواعيد متاحة لسه.</string>
-    <string name="trip_policy_cancellation">الإلغاء مجاني حتى %1$d ساعة قبل القيام.</string>
+    <string name="trip_policy_cancellation_none">مفيش إلغاء مجاني.</string>
+    <plurals name="trip_policy_cancellation_days">
+        <item quantity="zero">الإلغاء مجاني حتى %1$d يوم قبل القيام.</item>
+        <item quantity="one">الإلغاء مجاني حتى يوم واحد قبل القيام.</item>
+        <item quantity="two">الإلغاء مجاني حتى يومين قبل القيام.</item>
+        <item quantity="few">الإلغاء مجاني حتى %1$d أيام قبل القيام.</item>
+        <item quantity="many">الإلغاء مجاني حتى %1$d يوم قبل القيام.</item>
+        <item quantity="other">الإلغاء مجاني حتى %1$d يوم قبل القيام.</item>
+    </plurals>
+    <plurals name="trip_policy_cancellation_hours">
+        <item quantity="zero">الإلغاء مجاني حتى %1$d ساعة قبل القيام.</item>
+        <item quantity="one">الإلغاء مجاني حتى ساعة واحدة قبل القيام.</item>
+        <item quantity="two">الإلغاء مجاني حتى ساعتين قبل القيام.</item>
+        <item quantity="few">الإلغاء مجاني حتى %1$d ساعات قبل القيام.</item>
+        <item quantity="many">الإلغاء مجاني حتى %1$d ساعة قبل القيام.</item>
+        <item quantity="other">الإلغاء مجاني حتى %1$d ساعة قبل القيام.</item>
+    </plurals>
     <string name="trip_policy_units">الأسعار بالجنيه والمواعيد بتوقيت القاهرة (24 ساعة).</string>
     <string name="trip_bar_per_person">للفرد</string>
     <string name="trip_cta_choose_date">اختار التاريخ</string>
