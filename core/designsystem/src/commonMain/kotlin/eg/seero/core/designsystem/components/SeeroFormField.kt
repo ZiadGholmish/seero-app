@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroAlpha
 import eg.seero.core.designsystem.theme.SeeroBorder
@@ -68,7 +69,8 @@ import org.jetbrains.compose.resources.stringResource
  *
  * [Props.readOnly] is the locked email: `surfaceContainer` fill, a lock, muted text, no border.
  * [Props.enabled] false is the saving state: 60% opacity, no input. [Props.leftToRight] keeps a phone
- * number left to right inside Arabic, as the prototype's `dir=ltr` box does, counter included.
+ * number left to right inside Arabic, as the prototype's `dir=ltr` box does, counter included. The counter is
+ * always drawn count first ("0 / 1000"), in Arabic too.
  *
  * [Props.minLines] over 1 (MN-M1, a note to the host) makes it a box of several lines that grows with its text: the
  * text and the placeholder wrap from the top, the counter sits at the bottom end, and the keyboard's return key starts
@@ -218,7 +220,10 @@ fun SeeroFormField(
                         }
                         props.counter?.let {
                             Text(
-                                text = it,
+                                // "0 / 1000" in a left-to-right isolate: in an Arabic line the spaces round the slash are
+                                // neutral, take the line's right-to-left direction, and swap the two numbers ("1000 / 0").
+                                // The isolate keeps the counter at the box's end but reads it count first (RTL-M1).
+                                text = SeeroFormat.ltr(it),
                                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                 color = if (props.error != null) c.onErrorContainer else c.onSurfaceVariant,
                                 // Under the text of a multi-line box, out of the way of its first line.

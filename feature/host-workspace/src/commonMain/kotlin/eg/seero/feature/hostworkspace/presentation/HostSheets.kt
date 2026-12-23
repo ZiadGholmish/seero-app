@@ -304,7 +304,8 @@ private fun MessageField(
             },
         )
         Text(
-            text = stringResource(Res.string.host_broadcast_counter, length, HostDepartureViewModel.BROADCAST_MAX),
+            // Isolated left to right, or in Arabic the spaces round the slash swap the numbers ("600 / 72"), RTL-M1.
+            text = SeeroFormat.ltr(stringResource(Res.string.host_broadcast_counter, length, HostDepartureViewModel.BROADCAST_MAX)),
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = if (tooLong) c.onErrorContainer else c.onSurfaceVariant,
             textAlign = TextAlign.End,
