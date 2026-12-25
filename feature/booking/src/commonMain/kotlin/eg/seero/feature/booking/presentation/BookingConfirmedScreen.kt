@@ -766,7 +766,7 @@ private fun StatusDisc(ticket: TicketState) {
 private fun TicketRows(booking: BookingDto) {
     val arabic = SeeroTheme.locale.isArabic
     Column(verticalArrangement = Arrangement.spacedBy(SeeroSpacing.sm)) {
-        TicketRow(SeeroIcons.Event, stringResource(Res.string.ticket_row_date), booking.dayLabel ?: SeeroFormat.date(booking.date))
+        TicketRow(SeeroIcons.Event, stringResource(Res.string.ticket_row_date), SeeroFormat.date(booking.date))
         // MK-M1: where this booking boards and the bus's time there that day; else the trip's departure as before.
         val pickup = booking.pickup
         if (pickup != null) {
@@ -1153,7 +1153,7 @@ private fun TicketActions(
         if (event != null) {
             SecondaryButton(
                 icon = SeeroIcons.Event,
-                text = stringResource(Res.string.ticket_add_to_calendar, booking.dayLabel ?: SeeroFormat.date(booking.date)),
+                text = stringResource(Res.string.ticket_add_to_calendar, SeeroFormat.date(booking.date)),
                 onClick = { calendar.add(event) },
                 tag = TICKET_CALENDAR_TAG,
             )

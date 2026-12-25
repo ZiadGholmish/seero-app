@@ -1,9 +1,7 @@
 package eg.seero
 
-import android.app.Application
-
 /** The process entry point: hands this flavor's BuildConfig to the shared module's [startApp]. */
-class EgApplication : Application() {
+class EgApplication : SeeroApplication() {
     override fun onCreate() {
         super.onCreate()
         startApp(

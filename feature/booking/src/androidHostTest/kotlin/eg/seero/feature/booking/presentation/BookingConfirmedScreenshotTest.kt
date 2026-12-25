@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -61,6 +63,7 @@ import eg.seero.feature.booking.model.BookingDto
 import eg.seero.feature.booking.model.BookingReviewDto
 import eg.seero.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.datetime.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -381,7 +384,7 @@ class BookingConfirmedScreenshotTest {
                 )
             }
         }
-        compose.onNodeWithText("Add Sat 10 Oct to calendar").performScrollTo().performClick()
+        compose.onNodeWithText("Add Sat 10\u00A0Oct to calendar").performScrollTo().performClick()
         assertEquals(
             listOf(
                 CalendarEvent(
@@ -697,6 +700,27 @@ class BookingConfirmedScreenshotTest {
         compose.onNodeWithContentDescription("Boarding QR code for booking $REF").assertExists()
     }
 
+    /** PX-M1: the ticket spells the day as the date pickers do, whatever the server's `dayLabel` says. */
+    @Test
+    fun `a Monday is spelled as everywhere else in the app`() {
+        val booking =
+            BookingFixtures
+                .heldBooking(status = "CONFIRMED", method = "card", dayLabel = "الاثنين 12 أكتوبر")
+                .copy(date = LocalDate.parse("2026-10-12"))
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            ProvideAppLanguage(AppLanguage.ARABIC) {
+                SeeroTheme(locale = SeeroLocale.Arabic, reducedMotion = true) {
+                    BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), viewModel = viewModel)
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        assertTrue(compose.onAllNodesWithText("الاتنين 12\u00A0أكتوبر", substring = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodesWithText("الاثنين", substring = true).assertCountEquals(0)
+    }
+
     /** Cancelled: no code is asked for, and the line says why. */
     @Test
     fun `cancelled - no code and the line says why`() {
@@ -794,15 +818,16 @@ class BookingConfirmedScreenshotTest {
     ) {
         val arabic = language == AppLanguage.ARABIC
         val booking =
-            BookingFixtures.heldBooking(
-                status = "CONFIRMED",
-                title = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
-                dayLabel = if (arabic) "السبت 21 نوفمبر" else "Sat 21 Nov",
-                city = if (arabic) "القاهرة" else "Cairo",
-                placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
-                method = "card",
-                host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
-            )
+            BookingFixtures
+                .heldBooking(
+                    status = "CONFIRMED",
+                    title = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
+                    dayLabel = if (arabic) "السبت 21 نوفمبر" else "Sat 21 Nov",
+                    city = if (arabic) "القاهرة" else "Cairo",
+                    placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
+                    method = "card",
+                    host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
+                ).copy(date = LocalDate.parse("2026-11-21"))
         val repository =
             if (offline) {
                 FakeBookingRepository(

@@ -381,7 +381,7 @@ private fun TripSummary(booking: BookingDto?) {
                 } else {
                     booking.trip?.title?.let { Text(text = it, style = MaterialTheme.typography.titleMedium) }
                     val party = pluralStringResource(Res.plurals.booking_party_count, booking.partySize, booking.partySize)
-                    val leaves = booking.dayLabel ?: SeeroFormat.date(booking.date)
+                    val leaves = SeeroFormat.date(booking.date)
                     // A multi-day booking (M4-B0b) says the day it is back too.
                     val date =
                         booking.laterReturnDate?.let {

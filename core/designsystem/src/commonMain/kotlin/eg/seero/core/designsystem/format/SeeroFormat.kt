@@ -160,6 +160,15 @@ object SeeroFormat {
     @Composable
     fun date(d: LocalDate): String = date(d, dateNames())
 
+    /**
+     * [date] of a contract date still in its ISO form ("2026-12-21"); a value that is none is shown as it came.
+     *
+     * Every day on screen is written here, never taken from the contract's `dayLabel` (PX-M1): the server spells the Arabic
+     * weekdays its own way («الاثنين», «الأحد» for «الاتنين», «الحد»), so one date read differently from page to page.
+     */
+    @Composable
+    fun date(iso: String): String = runCatching { LocalDate.parse(iso) }.getOrNull()?.let { date(it) } ?: iso
+
     /** "Sat" / "السبت": the first line of a date card. */
     @Composable
     fun weekday(d: LocalDate): String = weekday(d, dateNames())

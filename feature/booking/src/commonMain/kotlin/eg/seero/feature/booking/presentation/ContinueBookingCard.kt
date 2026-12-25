@@ -136,7 +136,7 @@ internal fun ContinueBookingCard(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
                     booking.trip?.title?.let { Text(text = it, style = MaterialTheme.typography.titleMedium) }
                     val party = pluralStringResource(Res.plurals.booking_party_count, booking.partySize, booking.partySize)
-                    val leaves = booking.dayLabel ?: SeeroFormat.date(booking.date)
+                    val leaves = SeeroFormat.date(booking.date)
                     // A multi-day hold (M4-B0b) names the day it is back, worded as on the hold screen.
                     val date =
                         booking.laterReturnDate?.let {

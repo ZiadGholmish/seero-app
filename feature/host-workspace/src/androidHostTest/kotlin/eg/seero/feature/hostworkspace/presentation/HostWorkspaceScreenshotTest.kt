@@ -146,6 +146,7 @@ class HostWorkspaceScreenshotTest {
     private fun fill(arabic: Boolean): List<HostDepartureSummaryDto> {
         fun row(
             id: String,
+            date: String,
             day: String,
             dayEn: String,
             status: String,
@@ -154,7 +155,7 @@ class HostWorkspaceScreenshotTest {
             capacity: Int,
         ) = HostDepartureSummaryDto(
             id = id,
-            date = "2026-11-21",
+            date = date,
             dayLabel = if (arabic) day else dayEn,
             departTime = "05:00",
             status = status,
@@ -165,10 +166,19 @@ class HostWorkspaceScreenshotTest {
             capacity = capacity,
         )
         return listOf(
-            row("full", "السبت 21 نوفمبر", "Sat 21 Nov", HostDepartureStatus.OPEN, booked = 18, held = 0, capacity = 18),
-            row("bus", "الأحد 22 نوفمبر", "Sun 22 Nov", HostDepartureStatus.OPEN, booked = 37, held = 5, capacity = 60),
-            row("off", "السبت 28 نوفمبر", "Sat 28 Nov", HostDepartureStatus.CANCELLED, booked = 9, held = 0, capacity = 18),
-            row("done", "الجمعة 20 نوفمبر", "Fri 20 Nov", HostDepartureStatus.COMPLETED, booked = 12, held = 0, capacity = 18),
+            row("full", "2026-11-21", "السبت 21 نوفمبر", "Sat 21 Nov", HostDepartureStatus.OPEN, booked = 18, held = 0, capacity = 18),
+            row("bus", "2026-11-22", "الأحد 22 نوفمبر", "Sun 22 Nov", HostDepartureStatus.OPEN, booked = 37, held = 5, capacity = 60),
+            row("off", "2026-11-28", "السبت 28 نوفمبر", "Sat 28 Nov", HostDepartureStatus.CANCELLED, booked = 9, held = 0, capacity = 18),
+            row(
+                "done",
+                "2026-11-20",
+                "الجمعة 20 نوفمبر",
+                "Fri 20 Nov",
+                HostDepartureStatus.COMPLETED,
+                booked = 12,
+                held = 0,
+                capacity = 18,
+            ),
         )
     }
 

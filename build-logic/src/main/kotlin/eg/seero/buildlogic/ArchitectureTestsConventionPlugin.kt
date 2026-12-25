@@ -64,6 +64,8 @@ class ArchitectureTestsConventionPlugin : Plugin<Project> {
                     .files(
                         root.fileTree(root.rootDir) {
                             include("androidApp/src/**/*.kt", "composeApp/src/**/*.kt", "core/*/src/**/*.kt", "feature/*/src/**/*.kt")
+                            // Names the app's Application class (PX-M1).
+                            include("androidApp/src/main/AndroidManifest.xml")
                             exclude("**/build/**")
                         },
                     ).withPropertyName("scannedSources")

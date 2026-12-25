@@ -34,6 +34,7 @@ import eg.seero.core.designsystem.components.SeeroNoConnectionView
 import eg.seero.core.designsystem.components.SeeroShareButton
 import eg.seero.core.designsystem.components.SeeroTopBar
 import eg.seero.core.designsystem.components.animateTopBarSurface
+import eg.seero.core.designsystem.lifecycle.RefreshesOnReturn
 import eg.seero.core.designsystem.platform.rememberShareSheet
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.localization.generated.resources.Res
@@ -106,6 +107,8 @@ internal fun TripDetailScreen(
         koinViewModel { parametersOf(slug, TripLink(date?.let(::linkedDate), placeOpened)) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Back from a booking: the seats left now (PX-M1). The view model knows which returns need it.
+    RefreshesOnReturn(viewModel::onReturn)
     // Right after a successful join (M3-M5): the push pre-prompt, until it says it is done.
     if (state.askForPush) {
         if (pushPrompt != null) pushPrompt(viewModel::pushPromptDone) else SideEffect(Unit) { viewModel.pushPromptDone() }
@@ -159,7 +162,10 @@ internal fun TripDetailScreen(
         onDatesRevealed = viewModel::datesRevealed,
         onBack = onBack,
         onSelectDeparture = viewModel::selectDeparture,
-        onContinue = { departureId -> onContinue(slug, departureId) },
+        onContinue = { departureId ->
+            viewModel.leftToBook()
+            onContinue(slug, departureId)
+        },
         onHostClick = onHostClick,
         onSeeAllReviews = onSeeAllReviews,
         onTravellerClick = onTravellerClick,

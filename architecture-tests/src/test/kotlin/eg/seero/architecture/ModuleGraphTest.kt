@@ -139,6 +139,23 @@ class ModuleGraphTest {
         assertNone(composables, "@Composable functions in :androidApp (they belong in :composeApp or a feature)")
     }
 
+    /**
+     * PX-M1: `SeeroApplication` keeps the app language through a light/dark switch. Its own test runs a stand-in
+     * Application, so this is what notices if the app's real one (the manifest's) stops extending it.
+     */
+    @Test
+    fun `the app's Application is a SeeroApplication`() {
+        val inManifest =
+            Regex("""<application[^>]*?android:name="\.?([\w.]+)"""")
+                .find(File(rootDir, "androidApp/src/main/AndroidManifest.xml").readText())
+                ?.groupValues
+                ?.get(1)
+                ?.substringAfterLast('.')
+        val application = androidAppFiles.flatMap { it.classes }.firstOrNull { it.name == inManifest }
+        assertTrue(application != null, "no class in :androidApp for the manifest's application: $inManifest")
+        assertTrue(application.hasParentWithName("SeeroApplication"), "$inManifest must extend SeeroApplication (:composeApp)")
+    }
+
     @Test
     fun `feature and core catalog sources hold no design literals`() {
         // core:catalog holds the UI Home, the trip lists and the map share (TripCard, the paged list's
@@ -334,6 +351,7 @@ private class SourceFile(
     val imports get() = declaration.imports
     val text get() = declaration.text
     val packageName: String get() = declaration.packagee?.name.orEmpty()
+    val classes get() = declaration.classes()
 
     fun functions(
         includeNested: Boolean,

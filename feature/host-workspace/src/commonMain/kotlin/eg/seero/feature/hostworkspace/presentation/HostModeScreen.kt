@@ -451,8 +451,8 @@ private fun DepartureRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.sm)) {
             Text(
-                // "Sat 21 Nov · 05:00": the server's localised day, then the bus time left to right.
-                text = stringResource(Res.string.host_day_time, item.dayLabel, SeeroFormat.ltr(item.departTime)),
+                // "Sat 21 Nov · 05:00": the day, then the bus time left to right.
+                text = stringResource(Res.string.host_day_time, SeeroFormat.date(item.date), SeeroFormat.ltr(item.departTime)),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),

@@ -123,5 +123,9 @@ SECURITY_JWT_SECRET='local-dev-signing-key-at-least-32-bytes!!' ./gradlew :api:b
   numbers. As a backstop, Android's process locale is the app language with
   `-u-nu-latn` (`ar-u-nu-latn`), so a stray platform formatter still prints
   `1234`, not `١٢٣٤`; iOS has no such backstop.
+  Android puts that locale back on every configuration change, to the one of the Application's resources:
+  `SeeroApplication` (`:composeApp`) keeps those in the app language, so the Application must extend it.
+- **A day on screen is `SeeroFormat.date`**, never the contract's `dayLabel` or `returnLabel`: the server
+  spells the Arabic weekdays differently.
 - ktlint via Spotless, 4-space indent, trailing commas. Comments explain *why*.
 - Do not commit; leave changes staged for the human to review.

@@ -265,6 +265,12 @@ internal class TripDetailViewModel(
      */
     private var accountEmailRead: Job? = null
 
+    /**
+     * The person went on to book a date (PX-M1): this view model waits under the booking on the back stack, and the seats
+     * it shows are from before. Set until the dates have been read again.
+     */
+    private var seatsOutdated = false
+
     init {
         collectTripLikes(hearts) { likes -> _uiState.update { it.copy(likes = likes) } }
         viewModelScope.launch {
@@ -308,6 +314,30 @@ internal class TripDetailViewModel(
             // A failed live read waited for the trip: its own dates can place the linked date now.
             applyLink(live)
             if (dates != null) reconcileJoins(dates)
+        }
+    }
+
+    /** "Continue": the booking flow opens over this page, and may take seats of a date shown here. */
+    fun leftToBook() {
+        seatsOutdated = true
+    }
+
+    /**
+     * The page is in front again. After a booking its dates are read again, seats and all; back from anywhere else (the
+     * host, the reviews, the app reopened) nothing is. Quiet: the dates shown stay until the answer lands, and a failed
+     * read keeps them (not the trip's own, older copy) and is tried again on the next return.
+     */
+    fun onReturn() {
+        if (!seatsOutdated) return
+        seatsOutdated = false
+        viewModelScope.launch {
+            when (val live = repository.departuresFor(slug)) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(liveDepartures = live.data).keepingSelection() }
+                    reconcileJoins(live.data)
+                }
+                is AppResult.Failure -> seatsOutdated = true
+            }
         }
     }
 

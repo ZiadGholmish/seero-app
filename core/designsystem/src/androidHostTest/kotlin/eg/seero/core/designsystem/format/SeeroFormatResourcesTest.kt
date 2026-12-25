@@ -73,4 +73,21 @@ class SeeroFormatResourcesTest {
             resolve(AppLanguage.ARABIC),
         )
     }
+
+    /** PX-M1: a contract date in its ISO form reads as every other day does; a value that is no date is left alone. */
+    @Test
+    fun isoDate() {
+        var monday = ""
+        var broken = ""
+        compose.setContent {
+            ProvideAppLanguage(AppLanguage.ARABIC) {
+                monday = SeeroFormat.date("2026-12-21")
+                broken = SeeroFormat.date("soon")
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals("الاتنين 21\u00A0ديسمبر", monday)
+        assertEquals("soon", broken)
+    }
 }

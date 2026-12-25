@@ -194,7 +194,7 @@ internal fun HostGuidesScreen(
     state.ask?.let { sheet ->
         AskGuideSheet(
             sheet = sheet,
-            dayLabel = loaded?.departure?.dayLabel.orEmpty(),
+            dayLabel = loaded?.let { SeeroFormat.date(it.departure.date) }.orEmpty(),
             onDate =
                 loaded
                     ?.rows
@@ -223,7 +223,7 @@ internal fun HostGuidesScreen(
     state.removal?.let { removal ->
         RemoveGuideSheet(
             removal = removal,
-            dayLabel = loaded?.departure?.dayLabel.orEmpty(),
+            dayLabel = loaded?.let { SeeroFormat.date(it.departure.date) }.orEmpty(),
             onConfirm = viewModel::confirmRemove,
             onDismiss = viewModel::closeRemove,
         )
@@ -269,7 +269,7 @@ internal fun HostGuidesContent(
         HostTopBar(
             title = stringResource(Res.string.host_guides_title),
             onBack = actions.onBack,
-            subtitle = state.loaded?.departure?.dayLabel,
+            subtitle = state.loaded?.let { SeeroFormat.date(it.departure.date) },
         )
         when (val load = state.load) {
             GuidesLoad.Loading -> SeeroLoadingView(Modifier.weight(1f))

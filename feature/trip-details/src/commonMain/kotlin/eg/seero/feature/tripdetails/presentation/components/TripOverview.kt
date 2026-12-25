@@ -36,8 +36,10 @@ import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.overlineCase
 import eg.seero.core.designsystem.theme.seeroShimmer
 import eg.seero.core.localization.generated.resources.Res
+import eg.seero.core.localization.generated.resources.departure_back_on
 import eg.seero.core.localization.generated.resources.format_pair
 import eg.seero.core.localization.generated.resources.format_rating_count
+import eg.seero.core.localization.generated.resources.trip_fact_back_at
 import eg.seero.core.localization.generated.resources.trip_fact_bus
 import eg.seero.core.localization.generated.resources.trip_fact_bus_be_there
 import eg.seero.core.localization.generated.resources.trip_fact_day
@@ -51,6 +53,7 @@ import eg.seero.core.localization.generated.resources.trip_whats_included
 import eg.seero.core.network.MoneyDto
 import eg.seero.feature.tripdetails.model.TripDetailDto
 import eg.seero.feature.tripdetails.model.isMultiDay
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -167,18 +170,36 @@ internal data class TripFactsSource(
     val durationLabel: String,
     val durationMinutes: Int?,
     val multiDay: Boolean,
-    val returnLabel: String?,
+    val back: TripReturn?,
     val departure: DeparturePointDto?,
     val destination: DestinationDto?,
     val placesPending: Boolean = false,
 )
 
+/** The day a multi-day trip's next departure is back, and at what time ("HH:mm") when that date has one. */
+internal data class TripReturn(
+    val date: LocalDate,
+    val time: String?,
+)
+
 internal fun TripDetailDto.factsSource() =
-    TripFactsSource(price, durationLabel, durationMinutes, isMultiDay, returnLabel, departure, destination)
+    TripFactsSource(price, durationLabel, durationMinutes, isMultiDay, nextReturn(), departure, destination)
 
 /**
- * The card has no `returnLabel`: an overnight's note says the hours until the trip brings "Back Fri 22:00". Its place
- * cells are drawn from the card when it carries the trip page's fields ([carriesPageFields]), else they shimmer.
+ * From the dates, not the contract's `returnLabel`: the server spells the Arabic weekdays differently from the date cards
+ * on the same page (PX-M1). Null on a day trip and when the trip has no next departure, as `returnLabel` is.
+ */
+private fun TripDetailDto.nextReturn(): TripReturn? {
+    val next = nextDeparture?.takeIf { isMultiDay } ?: return null
+    val date = next.returnDate ?: return null
+    // By its id, else (a server before M4-B3) by its day.
+    val departure = dates.firstOrNull { it.id == next.id } ?: dates.firstOrNull { it.date == next.date }
+    return TripReturn(date, departure?.returnTime?.takeIf { it.isNotBlank() })
+}
+
+/**
+ * The card does not know the return time: an overnight's note says the hours until the trip brings "Back Fri 22:00".
+ * Its place cells are drawn from the card when it carries the trip page's fields ([carriesPageFields]), else they shimmer.
  */
 internal fun TripCardDto.factsSource() =
     TripFactsSource(
@@ -186,7 +207,7 @@ internal fun TripCardDto.factsSource() =
         durationLabel,
         durationMinutes,
         nights > 0,
-        returnLabel = null,
+        back = null,
         departure = departure,
         destination = destination,
         placesPending = !carriesPageFields,
@@ -246,8 +267,8 @@ internal fun TripFacts(
                         // Times stay LTR inside Arabic (mobile rule 2), as on the trip card. A multi-day
                         // label (`يومان · ليلة واحدة`) is words, and an LTR isolate would swap its halves.
                         if (multiDay) source.durationLabel else SeeroFormat.ltr(source.durationLabel),
-                        // The server's "Back Fri 22:00" says more than an hour count on an overnight trip.
-                        source.returnLabel?.takeIf { it.isNotBlank() }
+                        // "Back Fri 22:00" says more than an hour count on an overnight trip.
+                        source.back?.let { backNote(it) }
                             ?: hours?.let { pluralStringResource(Res.plurals.trip_hours_door_to_door, it, it) },
                     ),
                 )
@@ -289,6 +310,13 @@ internal fun TripFacts(
             }
         }
     FactsGrid(facts, modifier)
+}
+
+@Composable
+private fun backNote(back: TripReturn): String {
+    val day = SeeroFormat.weekday(back.date)
+    return back.time?.let { stringResource(Res.string.trip_fact_back_at, day, SeeroFormat.ltr(it)) }
+        ?: stringResource(Res.string.departure_back_on, day)
 }
 
 /** While nothing about the trip is known (a cold open): four cells of the grid's final size, shimmering. */

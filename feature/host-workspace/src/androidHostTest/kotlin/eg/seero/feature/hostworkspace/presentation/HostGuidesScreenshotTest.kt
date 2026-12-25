@@ -59,20 +59,11 @@ class HostGuidesScreenshotTest {
         return GuidesLoad.Loaded(departure, guideRows(assignments, facts, now), facts)
     }
 
-    /**
-     * `dayLabel` is localised by the server (`Accept-Language`); the shared fixture carries the Arabic one, so the English
-     * shots swap in what the server sends in English.
-     */
-    private fun HostGuidesUiState.inEnglish(): HostGuidesUiState {
-        val l = loaded ?: return this
-        return copy(load = l.copy(departure = l.departure.copy(dayLabel = DAY_EN)))
-    }
-
     private val listState = HostGuidesUiState(load = loaded(), notice = GuidesNotice.Asked("Omar Nabil", seero = true))
 
     @Test fun listAr() = shoot("host_guides_list", AppLanguage.ARABIC) { HostGuidesContent(listState, HostGuidesActions()) }
 
-    @Test fun listEn() = shoot("host_guides_list", AppLanguage.ENGLISH) { HostGuidesContent(listState.inEnglish(), HostGuidesActions()) }
+    @Test fun listEn() = shoot("host_guides_list", AppLanguage.ENGLISH) { HostGuidesContent(listState, HostGuidesActions()) }
 
     @Test fun listDarkAr() =
         shoot("host_guides_list_dark", AppLanguage.ARABIC, dark = true) {
@@ -81,7 +72,7 @@ class HostGuidesScreenshotTest {
 
     @Test fun listDarkEn() =
         shoot("host_guides_list_dark", AppLanguage.ENGLISH, dark = true) {
-            HostGuidesContent(listState.inEnglish(), HostGuidesActions())
+            HostGuidesContent(listState, HostGuidesActions())
         }
 
     private val afterState =
@@ -106,7 +97,7 @@ class HostGuidesScreenshotTest {
 
     @Test fun afterAr() = shoot("host_guides_after", AppLanguage.ARABIC) { HostGuidesContent(afterState, HostGuidesActions()) }
 
-    @Test fun afterEn() = shoot("host_guides_after", AppLanguage.ENGLISH) { HostGuidesContent(afterState.inEnglish(), HostGuidesActions()) }
+    @Test fun afterEn() = shoot("host_guides_after", AppLanguage.ENGLISH) { HostGuidesContent(afterState, HostGuidesActions()) }
 
     @Test fun loadingAr() = shoot("host_guides_loading", AppLanguage.ARABIC) { HostGuidesContent(HostGuidesUiState(), HostGuidesActions()) }
 
@@ -125,7 +116,7 @@ class HostGuidesScreenshotTest {
         shoot(
             "host_guides_closed",
             AppLanguage.ENGLISH,
-        ) { HostGuidesContent(closedState.inEnglish(), HostGuidesActions()) }
+        ) { HostGuidesContent(closedState, HostGuidesActions()) }
 
     /** HG-M2: an open date after the bus left: no "Ask a guide", no "Ask again", no Remove; the reason said instead. */
     private val startedState = HostGuidesUiState(load = loaded(now = Instant.parse("2026-11-21T04:00:00Z")))
@@ -136,7 +127,7 @@ class HostGuidesScreenshotTest {
         shoot(
             "host_guides_started",
             AppLanguage.ENGLISH,
-        ) { HostGuidesContent(startedState.inEnglish(), HostGuidesActions()) }
+        ) { HostGuidesContent(startedState, HostGuidesActions()) }
 
     // ---------- the ask sheet ----------
 

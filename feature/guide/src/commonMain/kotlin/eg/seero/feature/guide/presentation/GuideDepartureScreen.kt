@@ -284,7 +284,7 @@ private fun Header(departure: GuideDepartureDto) {
     Column(Modifier.padding(top = SeeroSpacing.xs), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
         statusBadge(departure.status)?.let { SeeroBadge(props = it) }
         Text(
-            text = departure.dayLabel,
+            text = SeeroFormat.date(departure.date),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() },

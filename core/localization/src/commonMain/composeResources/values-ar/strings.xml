@@ -44,6 +44,8 @@
     </plurals>
     <string name="trip_fact_duration">مدة الرحلة</string>
     <string name="departure_back_on">الرجوع %1$s</string>
+    <!-- The facts grid on a multi-day trip: the weekday it is back, then the time ("Fri", "22:00"). -->
+    <string name="trip_fact_back_at">الرجوع %1$s %2$s</string>
     <string name="booking_dates_overnight">من %1$s لحد %2$s</string>
     <string name="trip_per_person">للفرد</string>
     <string name="trip_duration_hours">%1$s ساعات</string>

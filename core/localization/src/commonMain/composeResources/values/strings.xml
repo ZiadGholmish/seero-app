@@ -48,6 +48,8 @@
     <string name="trip_fact_duration">Trip length</string>
     <!-- Under a date card's day when the trip is back on a later day. -->
     <string name="departure_back_on">Back %1$s</string>
+    <!-- The facts grid on a multi-day trip: the weekday it is back, then the time ("Fri", "22:00"). -->
+    <string name="trip_fact_back_at">Back %1$s %2$s</string>
     <!-- A multi-day booking's dates: leaves, then the day it is back. -->
     <string name="booking_dates_overnight">%1$s to %2$s</string>
     <string name="trip_per_person">per person</string>

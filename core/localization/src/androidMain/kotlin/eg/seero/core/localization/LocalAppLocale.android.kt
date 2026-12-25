@@ -25,8 +25,9 @@ internal actual object LocalAppLocale {
         val base = LocalConfiguration.current
         val locale = appLocale(value)
         // A side effect during composition, on purpose: it must happen before the children read
-        // Locale.current, and ProvideAppLanguage's key(language) re-runs it on every switch.
-        Locale.setDefault(locale)
+        // Locale.current, and ProvideAppLanguage's key(language) re-runs it on every switch. Android resets the default
+        // on configuration changes; AppLanguageResources is what makes it reset to this language (PX-M1).
+        AppLanguageResources.apply(locale)
         val configuration =
             remember(base, locale) {
                 Configuration(base).apply { setLocale(locale) }
