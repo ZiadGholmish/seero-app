@@ -28,6 +28,7 @@ import eg.seero.deeplink.BookingLinkTarget
 import eg.seero.deeplink.DeepLinkDestinations
 import eg.seero.deeplink.DeepLinkInbox
 import eg.seero.deeplink.DeepLinkParser
+import eg.seero.deeplink.PushPage
 import eg.seero.deeplink.TripLinkPlacement
 import eg.seero.deeplink.WebPageOpener
 import eg.seero.deeplink.tripLinkPlacement
@@ -40,14 +41,17 @@ import eg.seero.feature.auth.navigation.signInScreen
 import eg.seero.feature.booking.navigation.ContinueBookingSlot
 import eg.seero.feature.booking.navigation.bookingConfirmedScreen
 import eg.seero.feature.booking.navigation.bookingScreen
+import eg.seero.feature.booking.navigation.dateChoiceScreen
 import eg.seero.feature.booking.navigation.hasBookingInProgress
 import eg.seero.feature.booking.navigation.holdScreen
 import eg.seero.feature.booking.navigation.navigateToBooking
 import eg.seero.feature.booking.navigation.navigateToBookingByRef
 import eg.seero.feature.booking.navigation.navigateToBookingDetails
+import eg.seero.feature.booking.navigation.navigateToDateChoice
 import eg.seero.feature.booking.navigation.navigateToHold
 import eg.seero.feature.booking.navigation.navigateToHoldByRef
 import eg.seero.feature.booking.navigation.navigateToPaidBooking
+import eg.seero.feature.booking.navigation.openBookingFromChoice
 import eg.seero.feature.booking.navigation.openHeldSeats
 import eg.seero.feature.booking.navigation.openHoldScreen
 import eg.seero.feature.booking.navigation.returnToDateSelection
@@ -88,6 +92,7 @@ import eg.seero.feature.hostworkspace.navigation.hostDepartureScreen
 import eg.seero.feature.hostworkspace.navigation.hostGuidesScreen
 import eg.seero.feature.hostworkspace.navigation.hostModeScreen
 import eg.seero.feature.hostworkspace.navigation.hostScanScreen
+import eg.seero.feature.hostworkspace.navigation.navigateToHostDate
 import eg.seero.feature.hostworkspace.navigation.navigateToHostDeparture
 import eg.seero.feature.hostworkspace.navigation.navigateToHostGuides
 import eg.seero.feature.hostworkspace.navigation.navigateToHostMode
@@ -248,6 +253,12 @@ internal fun AppNavHost(
         val pendingAssignment by inbox.pendingAssignment.collectAsStateWithLifecycle()
         LaunchedEffect(pendingAssignment, pastSplash) {
             if (pastSplash) inbox.takeAssignment()?.let { navController.navigateToGuideAssignments(it) }
+        }
+        // A tapped push about a date with too few bookings (ML-M1): the traveller's choice, the host's date, or the
+        // guide's assignments.
+        val pendingPage by inbox.pendingPage.collectAsStateWithLifecycle()
+        LaunchedEffect(pendingPage, pastSplash) {
+            if (pastSplash) inbox.takePage()?.let(navController::openPushPage)
         }
     }
 
@@ -452,6 +463,9 @@ internal fun AppNavHost(
                         navController.navigateToTripDetail(TripDetailRoute(slug, date, placeOpened))
                     },
                     onOpenBooking = navController::navigateToBookingByRef,
+                    // ML-M1: a question to the traveller, and a host's notice about one of their dates.
+                    onOpenDateChoice = navController::navigateToDateChoice,
+                    onOpenHostDate = navController::navigateToHostDate,
                 )
 
                 // The My trips tab's root (M3-M0): signed out it offers the sign-in sheet; a booking row opens the booking's
@@ -584,6 +598,14 @@ internal fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onViewTrip = navController::navigateToTripDetail,
                     onRateTrip = { ref, title -> navController.navigateToWriteReview(ref, title) },
+                    onAnswerChoice = navController::navigateToDateChoice,
+                )
+
+                // ML-M1: too few booked the date, so its traveller moves or cancels; settled, the booking as it is now.
+                dateChoiceScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenBooking = navController::openBookingFromChoice,
+                    onSignIn = { navController.navigateToSignIn() },
                 )
             }
         }
@@ -678,6 +700,14 @@ internal fun NavController.isShowingCollection(
     val shown = top.toRoute<CollectionRoute>()
     return shown.slug == slug && shown.promoCode == promoCode
 }
+
+/** The page of a tapped push about a date with too few bookings (ML-M1), on top of what is open. */
+internal fun NavController.openPushPage(page: PushPage) =
+    when (page) {
+        is PushPage.DateChoice -> navigateToDateChoice(page.ref)
+        is PushPage.HostDate -> navigateToHostDate(page.departureId)
+        PushPage.GuideAssignments -> navigateToGuideAssignments()
+    }
 
 /** The same host's page already on top (iOS may hand a link over twice): not pushed again (MDL-M2). */
 internal fun NavController.isShowingHost(slug: String): Boolean {

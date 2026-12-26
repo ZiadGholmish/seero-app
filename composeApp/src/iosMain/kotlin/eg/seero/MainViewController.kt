@@ -32,6 +32,7 @@ import eg.seero.navigation.AppTab
 import eg.seero.navigation.AppTabsState
 import eg.seero.push.AppPushChannel
 import eg.seero.push.assignmentToOpen
+import eg.seero.push.departureToOpen
 import eg.seero.push.openPush
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -236,9 +237,11 @@ fun onPushOpened(
     type: String?,
     ref: String?,
     assignmentId: String?,
+    departureId: String?,
 ) {
-    // A guide's `guide_assignment` push (MG-M2) carries `assignmentId` and no link or ref.
-    openPush(link, type, ref, assignmentToOpen(type, assignmentId))
+    // A guide's `guide_assignment` push (MG-M2) carries `assignmentId` and no link or ref; a host's or a guide's push
+    // about a date (ML-M1) its `departureId`.
+    openPush(link, type, ref, assignmentToOpen(type, assignmentId), departureToOpen(type, departureId))
 }
 
 /**
@@ -328,6 +331,8 @@ internal object IosTabs {
         scope.launch { AppDeepLinkInbox.pendingBooking.filterNotNull().collect { state.select(AppTab.Home) } }
         // And a tapped `guide_assignment` push (MG-M2): guide mode's Assignments open in Home's stack.
         scope.launch { AppDeepLinkInbox.pendingAssignment.filterNotNull().collect { state.select(AppTab.Home) } }
+        // And a tapped push about a date with too few bookings (ML-M1).
+        scope.launch { AppDeepLinkInbox.pendingPage.filterNotNull().collect { state.select(AppTab.Home) } }
     }
 
     /**

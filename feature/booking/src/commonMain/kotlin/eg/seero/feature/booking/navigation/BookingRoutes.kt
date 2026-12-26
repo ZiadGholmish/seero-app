@@ -115,3 +115,9 @@ data class BookingConfirmedRoute(
     val ref: String,
     val details: Boolean = false,
 )
+
+/** The choice when booking [ref]'s date has too few bookings to run (ML-M1): move to another date, or cancel. */
+@Serializable
+data class DateChoiceRoute(
+    val ref: String,
+)

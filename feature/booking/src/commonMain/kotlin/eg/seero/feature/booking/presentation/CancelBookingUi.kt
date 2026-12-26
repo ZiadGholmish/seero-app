@@ -32,6 +32,8 @@ import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.overlineCase
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
+import eg.seero.core.localization.generated.resources.cancel_sheet_asked_body
+import eg.seero.core.localization.generated.resources.cancel_sheet_asked_refund_how
 import eg.seero.core.localization.generated.resources.cancel_sheet_body
 import eg.seero.core.localization.generated.resources.cancel_sheet_confirm
 import eg.seero.core.localization.generated.resources.cancel_sheet_keep
@@ -104,15 +106,20 @@ internal fun CancelEntry(
     }
 }
 
-/** "Cancel this booking?": while open. Busy (no swipe away) while the cancel is on its way. */
+/**
+ * "Cancel this booking?": while open. Busy (no swipe away) while the cancel is on its way. [asked]: the booking's date has
+ * too few bookings and asks its travellers to move or cancel (ML-M1). It sells no more seats, and staff may pay the refund
+ * back by hand, without a day, so the sheet says neither that the seats are sold again nor when the money comes.
+ */
 @Composable
 internal fun CancelSheetHost(
     sheet: CancelSheet,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     offline: Boolean = false,
+    asked: Boolean = false,
 ) {
-    SeeroBottomSheet(props = cancelProps(sheet, onConfirm, onDismiss, offline)) { CancelBody(sheet, offline) }
+    SeeroBottomSheet(props = cancelProps(sheet, onConfirm, onDismiss, offline)) { CancelBody(sheet, offline, asked) }
 }
 
 /** The sheet's inside, for the screenshot tests (a sheet is a second window they cannot draw). */
@@ -120,8 +127,9 @@ internal fun CancelSheetHost(
 internal fun CancelSheetContent(
     sheet: CancelSheet,
     offline: Boolean = false,
+    asked: Boolean = false,
 ) {
-    SeeroBottomSheetContent(cancelProps(sheet, {}, {}, offline)) { CancelBody(sheet, offline) }
+    SeeroBottomSheetContent(cancelProps(sheet, {}, {}, offline)) { CancelBody(sheet, offline, asked) }
 }
 
 @Composable
@@ -176,10 +184,11 @@ private fun cancelProps(
 private fun ColumnScope.CancelBody(
     sheet: CancelSheet,
     offline: Boolean,
+    asked: Boolean,
 ) {
     val quote = sheet.quote
     Text(
-        stringResource(Res.string.cancel_sheet_body),
+        stringResource(if (asked) Res.string.cancel_sheet_asked_body else Res.string.cancel_sheet_body),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -190,7 +199,7 @@ private fun ColumnScope.CancelBody(
     // "When to expect your money" only when there is money to expect (review #2): never under the server's 0.
     if (quote.suggestedRefund.exactPiastres > 0) {
         Text(
-            stringResource(Res.string.cancel_sheet_refund_how),
+            stringResource(if (asked) Res.string.cancel_sheet_asked_refund_how else Res.string.cancel_sheet_refund_how),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -216,7 +225,7 @@ private fun ColumnScope.CancelBody(
 
 /** "You get back · 900 EGP" as one row on the sheet's ground: the server's amount, formatted only. */
 @Composable
-private fun RefundAmount(
+internal fun RefundAmount(
     key: String,
     money: MoneyDto,
     modifier: Modifier = Modifier,

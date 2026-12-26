@@ -410,6 +410,8 @@
     <string name="cancel_sheet_body">المقاعد هترجع للحجز وكود الركوب هيبطل يشتغل. ومينفعش ترجع في الإلغاء.</string>
     <string name="cancel_sheet_refund">هيرجعلك</string>
     <string name="cancel_sheet_refund_how">بعد الإلغاء، الصفحة دي هتقولك الفلوس هتوصل إمتى.</string>
+    <string name="cancel_sheet_asked_body">كود الركوب هيبطل يشتغل. ومينفعش ترجع في الإلغاء.</string>
+    <string name="cancel_sheet_asked_refund_how">بعد الإلغاء، هتلاقي في حجزك فلوسك وصلت لفين.</string>
     <string name="cancel_sheet_confirm">ألغي الحجز</string>
     <string name="cancel_sheet_keep">خلّي الحجز</string>
     <string name="cancel_sheet_unclear">مقدرناش نتأكد إذا كان اتلغى. جرّب تاني، مش هيتلغي مرتين.</string>
@@ -877,6 +879,32 @@
     <string name="host_not_available_body">الميعاد ده مش من مواعيدك، أو مبقاش موجود.</string>
     <string name="host_closed_cancelled">الميعاد ده اتلغى: مفيش رسايل ولا حجوزات جديدة.</string>
     <string name="host_closed_completed">الرحلة دي خلصت: مفيش رسايل ولا حجوزات جديدة.</string>
+    <!-- ML-M1: a date with too few bookings, in host mode. Counts only. -->
+    <string name="host_low_below">الحجوزات لسه قليلة</string>
+    <string name="host_low_below_body">اليوم ده تحت الحد الأدنى، بس ماتلغاش. لو عندك سؤال، كلمنا.</string>
+    <string name="host_low_running">الرحلة ماشية</string>
+    <string name="host_low_running_body">سيرو قرر إن الرحلة تطلع بالحجوزات الموجودة.</string>
+    <string name="host_low_sent">خيّرنا المسافرين</string>
+    <string name="host_low_sent_body">الحجوزات قليلة، فخيّرنا المسافرين اللي حجزوا من التطبيق ينقلوا لميعاد تاني أو يلغوا. لو ضفت حد بنفسك، إحنا ماكلمناهوش: بلّغه إنت.</string>
+    <string name="host_low_hand">فاضل حجوزاتك إنت بس</string>
+    <string name="host_low_hand_body">سيرو هيقرر اليوم ده هيطلع بيهم ولا لأ وهنبلغك. لو ماوصلكش رد، كلمنا.</string>
+    <!-- 1: booked seats, 2: the minimum. -->
+    <string name="host_low_counts">المقاعد المحجوزة: %1$d · الحد الأدنى: %2$d</string>
+    <!-- 1: a day and time, Cairo. -->
+    <string name="host_low_answers_until">يقدروا يردوا لحد %1$s بتوقيت القاهرة.</string>
+    <string name="host_low_answers_over">وقت ردهم خلص.</string>
+    <string name="host_low_waiting">لسه ما ردوش</string>
+    <string name="host_low_moved">نقلوا لميعاد تاني</string>
+    <string name="host_low_cancelled">اتلغى</string>
+    <string name="host_low_no_more">اليوم ده مش بياخد حجوزات تانية.</string>
+    <plurals name="host_low_bookings_count">
+        <item quantity="zero">%1$d حجز</item>
+        <item quantity="one">حجز واحد</item>
+        <item quantity="two">حجزين</item>
+        <item quantity="few">%1$d حجوزات</item>
+        <item quantity="many">%1$d حجز</item>
+        <item quantity="other">%1$d حجز</item>
+    </plurals>
     <string name="host_dismiss">اقفل</string>
     <string name="host_cancel">إلغاء</string>
     <string name="host_edit">عدّل</string>
@@ -1369,6 +1397,30 @@
     <string name="date_sheet_unavailable">الميعاد ده مبقاش متاح للحجز. اختار ميعاد تاني.</string>
     <string name="date_sheet_not_moved">حجزك ماتنقلش، لسه على ميعاده. تقدر تجرب تاني.</string>
     <string name="ticket_moved_to">اتنقل ليوم %1$s. دي تذكرتك الجديدة، والقديمة مبقتش تشتغل.</string>
+    <!-- ML-M1: the choice when a date has too few bookings to run. -->
+    <string name="date_choice_title">انقل الحجز أو الغيه</string>
+    <string name="date_choice_why">الحجوزات على يوم %1$s قليلة، والرحلة مش هتطلع بيها.</string>
+    <string name="date_choice_answer_by">رد قبل %1$s بتوقيت القاهرة. بعد كده مش هتقدر تختار من هنا.</string>
+    <string name="date_choice_move_title">انقل لميعاد تاني</string>
+    <string name="date_choice_move_body">نفس الرحلة ونفس السعر ومفيش حاجة تدفعها. ومش بيتحسب من مرات تغيير الميعاد.</string>
+    <string name="date_choice_cancel_title">الغي وفلوسك ترجع كاملة</string>
+    <string name="date_choice_not_cancelled">الحجز ماتلغاش. تقدر تجرب تاني.</string>
+    <string name="date_choice_already_answered">اترد على ده قبل كده، فمفيش حاجة اتغيرت دلوقتي. ده اللي اتختار.</string>
+    <string name="date_choice_moved">حجزك اتنقل ليوم %1$s</string>
+    <string name="date_choice_moved_by_staff">فريقنا نقل حجزك ليوم %1$s</string>
+    <string name="date_choice_moved_no_date">حجزك اتنقل لميعاد تاني</string>
+    <string name="date_choice_moved_body">معاك تذكرة جديدة وكود QR جديد. الكود القديم مبقاش شغال.</string>
+    <string name="date_choice_cancelled">حجزك اتلغى</string>
+    <string name="date_choice_closed">وقت الرد خلص</string>
+    <string name="date_choice_closed_cancelled">حجزك اتلغى وفلوسك راجعالك.</string>
+    <string name="date_choice_closed_body">مش هتقدر تختار من هنا خلاص. افتح حجزك تشوف وضعه.</string>
+    <string name="date_choice_unknown">افتح حجزك تشوف وضعه</string>
+    <string name="date_choice_open_booking">افتح حجزي</string>
+    <string name="date_choice_sign_in">سجّل دخولك</string>
+    <string name="date_choice_card_title">مستنيين ردك</string>
+    <string name="date_choice_card_until">رد قبل %1$s بتوقيت القاهرة.</string>
+    <string name="date_choice_card_action">اختار ميعاد تاني أو الغي</string>
+    <string name="mytrips_answer_needed">مستنيين ردك</string>
     <string name="scan_moved_to">الحجز ده اتنقل ليوم %1$s. خلّي المسافر يفتح أحدث تذكرة في التطبيق، أو اكتب رقم الحجز في اليوم ده.</string>
     <!-- MPC-M1: promo codes at checkout and on the ticket. -->
     <string name="promo_have_code">معاك كود خصم؟</string>

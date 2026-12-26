@@ -35,6 +35,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -154,6 +155,18 @@ class TicketPrefetcherTest {
             assertEquals(listOf("BRL-A"), store.confirmed)
             assertEquals(Instant.parse("2026-11-19T10:01:00Z"), store.codes.getValue("BRL-A").checkedAt)
             assertEquals("AQEB-BRL-B", store.codes.getValue("BRL-B").qrPayload, "re-issued after a refund: the new code")
+        }
+
+    /** ML-M1: when a code was confirmed decides whether a move left it behind; the phone's own clock may be hours off. */
+    @Test
+    fun `an answer without a Date is dated by the server's clock as last known`() =
+        runTest {
+            store.codes["BRL-A"] = kept("BRL-A").copy(skew = 5.hours)
+
+            prefetcher { respond("", HttpStatusCode.NotModified) }.prefetch(listOf(booking("BRL-A", "2026-11-21")), force = true)
+
+            assertEquals(NOW + 5.hours, store.codes.getValue("BRL-A").checkedAt)
+            assertEquals(5.hours, store.codes.getValue("BRL-A").skew)
         }
 
     @Test

@@ -205,7 +205,7 @@ internal class DateChangeFlow(
 }
 
 /** An ISO-8601 instant from the server, or null when it does not parse (then nothing is judged from it). */
-private fun instantOrNull(iso: String): Instant? =
+internal fun instantOrNull(iso: String): Instant? =
     try {
         Instant.parse(iso)
     } catch (_: IllegalArgumentException) {

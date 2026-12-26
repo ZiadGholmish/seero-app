@@ -29,6 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -252,6 +253,31 @@ class MyTripsRepositoryTest {
             val loaded = source.load(PagingSource.LoadParams.Refresh(null, loadSize = 20, placeholdersEnabled = false))
 
             assertIs<PagingSource.LoadResult.Error<Int, *>>(loaded)
+        }
+
+    @Test
+    fun `an open question is read and kept - and now is the server's - ML-M1`() =
+        runTest {
+            val asked =
+                UPCOMING_PAGE.replace(
+                    """"partySize":2""",
+                    """"partySize":2,"dateChoice":{"departureId":"d-1","answerBy":"2026-11-19T20:00:00+02:00","later":1}""",
+                )
+            val repository = repository { page(asked) }
+            val rows = (repository.allBookings(BookingList.Upcoming) as AppResult.Success).data
+
+            assertEquals("2026-11-19T20:00:00+02:00", rows.single().dateChoice?.answerBy)
+            assertEquals(
+                "2026-11-19T20:00:00+02:00",
+                repository
+                    .kept(BookingList.Upcoming)
+                    ?.items
+                    ?.single()
+                    ?.dateChoice
+                    ?.answerBy,
+            )
+            val ahead = repository.serverNow() - Instant.parse("2026-11-19T10:42:07Z")
+            assertTrue(ahead.absoluteValue < 1.minutes, "the answer's Date, whatever the phone's clock says: $ahead")
         }
 
     private companion object {

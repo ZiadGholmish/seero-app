@@ -604,6 +604,38 @@ class MyTripsScreenshotTest {
         compose.runOnIdle { assertEquals(1, pulls) }
     }
 
+    /** ML-M1: "Answer needed" beside the status of the one booking whose traveller is asked. */
+    private val answerNeeded =
+        MyTripsUiState(
+            session = signedIn,
+            upcoming = SectionLoad.Loaded(MyTripsFixtures.upcoming()),
+            waitlist = SectionLoad.Loaded(emptyList()),
+            pastTotal = 0,
+            answerNeeded = setOf("BRL-7K4M2X9P"),
+        )
+
+    @Test
+    fun answerNeededArabic() = shoot("mytrips_answer_needed", AppLanguage.ARABIC, answerNeeded, emptyList())
+
+    @Test
+    fun answerNeededEnglish() = shoot("mytrips_answer_needed", AppLanguage.ENGLISH, answerNeeded, emptyList())
+
+    @Config(fontScale = 2f)
+    @Test
+    fun answerNeededLargeArabic() = shoot("mytrips_answer_needed_large", AppLanguage.ARABIC, answerNeeded, emptyList())
+
+    @Config(fontScale = 2f)
+    @Test
+    fun answerNeededLargeEnglish() = shoot("mytrips_answer_needed_large", AppLanguage.ENGLISH, answerNeeded, emptyList())
+
+    @Test
+    fun answerNeededDarkArabic() =
+        shoot("mytrips_answer_needed_dark", AppLanguage.ARABIC, answerNeeded, emptyList(), theme = SeeroThemeName.Dark)
+
+    @Test
+    fun answerNeededDarkEnglish() =
+        shoot("mytrips_answer_needed_dark", AppLanguage.ENGLISH, answerNeeded, emptyList(), theme = SeeroThemeName.Dark)
+
     /** A shot holding a SeeroLottie: still under reduced motion, once its file has loaded. */
     private fun shootStill(
         prefix: String,

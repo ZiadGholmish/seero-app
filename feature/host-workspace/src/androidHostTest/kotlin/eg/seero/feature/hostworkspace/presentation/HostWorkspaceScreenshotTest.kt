@@ -23,11 +23,13 @@ import eg.seero.core.testing.captureScreenshot
 import eg.seero.core.testing.reduceSystemMotion
 import eg.seero.feature.hostworkspace.data.sampleDeparture
 import eg.seero.feature.hostworkspace.data.sampleDepartures
+import eg.seero.feature.hostworkspace.data.sampleLowBookings
 import eg.seero.feature.hostworkspace.data.sampleMe
 import eg.seero.feature.hostworkspace.data.sampleTravellers
 import eg.seero.feature.hostworkspace.model.HostBroadcastDto
 import eg.seero.feature.hostworkspace.model.HostDepartureStatus
 import eg.seero.feature.hostworkspace.model.HostDepartureSummaryDto
+import eg.seero.feature.hostworkspace.presentation.components.LowBookingsCard
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -267,6 +269,89 @@ class HostWorkspaceScreenshotTest {
     private val checkList = loaded.copy(notice = ManifestNotice.CheckList)
     private val cancelled =
         HostDepartureUiState(load = ManifestLoad.Loaded(sampleDeparture(status = HostDepartureStatus.CANCELLED, seatsHeld = 0)))
+
+    // ---------- too few bookings (ML-M1) ----------
+
+    private fun low(
+        state: String,
+        asked: Boolean = false,
+        open: Boolean = asked,
+    ) = HostDepartureUiState(
+        load = ManifestLoad.Loaded(sampleDeparture(lowBookings = sampleLowBookings(state, asked))),
+        answersUntil = Instant.parse("2026-11-20T18:00:00Z").takeIf { open },
+    )
+
+    @Test fun lowBelowAr() =
+        shoot(
+            "host_low_below",
+            AppLanguage.ARABIC,
+        ) { HostDepartureContent(low("BELOW_MINIMUM"), HostDepartureActions()) }
+
+    @Test fun lowBelowEn() =
+        shoot(
+            "host_low_below",
+            AppLanguage.ENGLISH,
+        ) { HostDepartureContent(low("BELOW_MINIMUM"), HostDepartureActions()) }
+
+    @Test fun lowSentAr() =
+        shoot("host_low_sent", AppLanguage.ARABIC) { HostDepartureContent(low("CHOICE_SENT", asked = true), HostDepartureActions()) }
+
+    @Test fun lowSentEn() =
+        shoot("host_low_sent", AppLanguage.ENGLISH) { HostDepartureContent(low("CHOICE_SENT", asked = true), HostDepartureActions()) }
+
+    @Test fun lowSentDarkAr() =
+        shoot("host_low_sent_dark", AppLanguage.ARABIC, dark = true) {
+            HostDepartureContent(low("CHOICE_SENT", asked = true), HostDepartureActions())
+        }
+
+    @Test fun lowSentDarkEn() =
+        shoot("host_low_sent_dark", AppLanguage.ENGLISH, dark = true) {
+            HostDepartureContent(low("CHOICE_SENT", asked = true), HostDepartureActions())
+        }
+
+    /** The card alone at 2× text: in the page the sticky foot covers most of it. */
+    @Config(fontScale = 2f, qualifiers = "en-w360dp-h1100dp-xhdpi")
+    @Test
+    fun lowSentLargeAr() =
+        shoot("host_low_sent_large", AppLanguage.ARABIC) {
+            LowBookingsCard(sampleLowBookings("CHOICE_SENT", asked = true), Instant.parse("2026-11-20T18:00:00Z"))
+        }
+
+    @Config(fontScale = 2f, qualifiers = "en-w360dp-h1100dp-xhdpi")
+    @Test
+    fun lowSentLargeEn() =
+        shoot("host_low_sent_large", AppLanguage.ENGLISH) {
+            LowBookingsCard(sampleLowBookings("CHOICE_SENT", asked = true), Instant.parse("2026-11-20T18:00:00Z"))
+        }
+
+    /** Past `answerBy`, while staff reach those left: no "until". */
+    @Test fun lowSentOverAr() =
+        shoot("host_low_sent_over", AppLanguage.ARABIC) {
+            HostDepartureContent(low("CHOICE_SENT", asked = true, open = false), HostDepartureActions())
+        }
+
+    @Test fun lowSentOverEn() =
+        shoot("host_low_sent_over", AppLanguage.ENGLISH) {
+            HostDepartureContent(low("CHOICE_SENT", asked = true, open = false), HostDepartureActions())
+        }
+
+    @Test fun lowHandAr() =
+        shoot("host_low_hand", AppLanguage.ARABIC) { HostDepartureContent(low("HAND_BOOKED_LEFT", asked = true), HostDepartureActions()) }
+
+    @Test fun lowHandEn() =
+        shoot("host_low_hand", AppLanguage.ENGLISH) { HostDepartureContent(low("HAND_BOOKED_LEFT", asked = true), HostDepartureActions()) }
+
+    /** The list: each state on its date, the last one a state this build does not know. */
+    private val lowList =
+        HostDepartures.Loaded(
+            listOf("BELOW_MINIMUM", "KEPT_RUNNING", "HAND_BOOKED_LEFT", "A_STATE_FROM_LATER").mapIndexed { index, state ->
+                sampleDepartures().first().copy(id = "low-$index", lowBookings = sampleLowBookings(state))
+            },
+        )
+
+    @Test fun departuresLowAr() = shoot("host_departures_low", AppLanguage.ARABIC) { Home(home(departures = lowList), HostTab.Departures) }
+
+    @Test fun departuresLowEn() = shoot("host_departures_low", AppLanguage.ENGLISH) { Home(home(departures = lowList), HostTab.Departures) }
 
     @Test fun manifestAr() = shoot("host_manifest", AppLanguage.ARABIC) { HostDepartureContent(loaded, HostDepartureActions()) }
 

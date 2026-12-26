@@ -33,6 +33,14 @@ internal data class MyBookingDto(
      * `dayOffset`, so a pickup past midnight is read from here to say it is the next day's.
      */
     val pickup: MyPickupDto? = null,
+    /** Since ML-B2: the traveller is asked to move or cancel (too few booked the date); null on every other booking. */
+    val dateChoice: MyDateChoiceDto? = null,
+)
+
+/** openapi `BookingOpenChoice` (ML-B2), only what a row needs: until when the traveller may answer. */
+@Serializable
+internal data class MyDateChoiceDto(
+    val answerBy: String,
 )
 
 /** openapi `Pickup` (MK-B1), only the fields a row shows: the bus's time there and whether it is the next day's. */

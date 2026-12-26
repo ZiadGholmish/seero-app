@@ -27,7 +27,7 @@ internal data class NotificationTargetDto(
     val link: String? = null,
     /** `trip_date` and `trip` only. */
     val tripSlug: String? = null,
-    /** `trip_date` only (equals [id]). */
+    /** `trip_date` and `host_departure` only (equals [id]). */
     val departureId: String? = null,
     /** `trip_date` only, ISO. */
     val date: String? = null,

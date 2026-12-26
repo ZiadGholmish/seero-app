@@ -1,6 +1,7 @@
 package eg.seero.feature.hostworkspace.navigation
 
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -96,6 +97,18 @@ fun NavGraphBuilder.hostGuidesScreen(
 fun NavController.navigateToHostMode() = navigate(HostModeRoute) { launchSingleTop = true }
 
 fun NavController.navigateToHostDeparture(departureId: String) = navigate(HostDepartureRoute(departureId)) { launchSingleTop = true }
+
+/**
+ * A date from the host's notice (ML-M1: a push, an inbox item), on top of what is open, with host mode under it: signed out
+ * of host mode, its sign-in shows there ([popToHostMode]). The same date on top is not stacked again; another date always
+ * gets its own page (single-top would hand it the one on top, with the other date's list).
+ */
+fun NavController.navigateToHostDate(departureId: String) {
+    val top = currentBackStackEntry
+    if (top?.destination?.hasRoute<HostDepartureRoute>() == true && top.toRoute<HostDepartureRoute>().departureId == departureId) return
+    if (runCatching { getBackStackEntry<HostModeRoute>() }.isFailure) navigate(HostModeRoute)
+    navigate(HostDepartureRoute(departureId))
+}
 
 fun NavController.navigateToHostScan(departureId: String) = navigate(HostScanRoute(departureId)) { launchSingleTop = true }
 

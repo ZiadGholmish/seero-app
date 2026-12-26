@@ -190,6 +190,25 @@ class HostWorkspaceApiServiceTest {
         }
 
     @Test
+    fun `a date's low bookings read in counts - absent on every other date - ML-B2`() =
+        runTest {
+            val low =
+                """"lowBookings":{"state":"CHOICE_SENT","seatsBooked":9,"minimum":12,"answerBy":"2026-11-20T20:00:00+02:00",""" +
+                    """"answers":{"waiting":{"bookings":2,"seats":5},"moved":{"bookings":1,"seats":2},""" +
+                    """"cancelled":{"bookings":1,"seats":1}}},"""
+            val (asked, _, _) =
+                service(
+                    MemoryStore(signedIn()),
+                ) { HttpStatusCode.OK to MANIFEST.replaceFirst(""""bookings":[""", low + """"bookings":[""") }
+            assertEquals(
+                sampleLowBookings("CHOICE_SENT", asked = true),
+                (asked.departure("dep-1") as AppResult.Success).data.lowBookings,
+            )
+            val (other, _, _) = service(MemoryStore(signedIn())) { HttpStatusCode.OK to MANIFEST }
+            assertNull((other.departure("dep-1") as AppResult.Success).data.lowBookings)
+        }
+
+    @Test
     fun `answers from a server before M5-B5 still read - no profile - no traveller id`() =
         runTest {
             val (repository, _, _) =

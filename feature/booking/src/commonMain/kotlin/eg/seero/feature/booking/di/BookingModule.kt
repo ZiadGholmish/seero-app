@@ -9,6 +9,7 @@ import eg.seero.feature.booking.navigation.HoldRoute
 import eg.seero.feature.booking.presentation.BookingConfirmedViewModel
 import eg.seero.feature.booking.presentation.BookingViewModel
 import eg.seero.feature.booking.presentation.ContinueBookingViewModel
+import eg.seero.feature.booking.presentation.DateChoiceViewModel
 import eg.seero.feature.booking.presentation.HoldReminderPlanner
 import eg.seero.feature.booking.presentation.HoldReminderSchedule
 import eg.seero.feature.booking.presentation.HoldViewModel
@@ -49,5 +50,6 @@ val bookingModule =
         }
         viewModel { ContinueBookingViewModel(get(), get(), reminders = get()) }
         viewModel { (ref: String, offersCancel: Boolean) -> BookingConfirmedViewModel(ref, get(), offersCancel, connectivity = get()) }
+        viewModel { (ref: String) -> DateChoiceViewModel(ref, get(), connectivity = get()) }
         viewModel { (ref: String) -> OpenHoldViewModel(ref, get(), get(), errors = get(), reminders = get()) }
     }

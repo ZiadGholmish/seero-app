@@ -22,10 +22,13 @@ import eg.seero.feature.mytrips.model.MyBookingDto
 import eg.seero.feature.mytrips.model.MyWaitlistEntryDto
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** A waiting-list join made on this device while signed out; [title] when a card on this device showed it. */
@@ -68,6 +72,8 @@ internal data class MyTripsUiState(
      * server) is disabled with its reason.
      */
     val offline: Boolean = false,
+    /** ML-M1: the references in Upcoming that wait for the traveller's answer (move or cancel), its time not over. */
+    val answerNeeded: Set<String> = emptySet(),
 ) {
     /** The oldest of the sections shown from the phone after a failed read: "Last updated …"; null when all are current. */
     val keptSince: Instant? get() = listOfNotNull(upcomingKeptSince, pastKeptSince).minOrNull()
@@ -99,6 +105,9 @@ internal class MyTripsViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MyTripsUiState())
     val uiState: StateFlow<MyTripsUiState> = _uiState.asStateFlow()
+
+    /** Upcoming's answers so far: each may correct [MyTripsRepository.serverNow]. */
+    private val upcomingReads = MutableStateFlow(0)
 
     private var upcomingJob: Job? = null
     private var waitlistJob: Job? = null
@@ -163,6 +172,7 @@ internal class MyTripsViewModel(
                     !online -> markKeptRows()
                 }
             }.launchIn(viewModelScope)
+        followOpenChoices()
         repository.deviceJoins
             .onEach { joins ->
                 _uiState.update { state ->
@@ -183,6 +193,37 @@ internal class MyTripsViewModel(
                 }
             }.launchIn(viewModelScope)
     }
+
+    /**
+     * ML-M1: which rows say "Answer needed". Rows kept on the phone may carry a question long over, so each is judged by
+     * the server's clock, and again when the next one ends, or an answer brings that clock with the same rows. A clock that stands still (a test's) is not waited on.
+     */
+    private fun followOpenChoices() {
+        viewModelScope.launch {
+            val rows = uiState.map { it.upcoming.openChoices() }.distinctUntilChanged()
+            combine(rows, upcomingReads) { choices, _ -> choices }.collectLatest { choices ->
+                var now = repository.serverNow()
+                while (true) {
+                    val open = choices.filterValues { it > now }
+                    _uiState.update { it.copy(answerNeeded = open.keys) }
+                    val next = open.values.minOrNull() ?: return@collectLatest
+                    delay((next - now).coerceAtMost(CHOICE_RECHECK))
+                    val after = repository.serverNow()
+                    if (after == now) return@collectLatest
+                    now = after
+                }
+            }
+        }
+    }
+
+    private fun SectionLoad<MyBookingDto>.openChoices(): Map<String, Instant> =
+        (this as? SectionLoad.Loaded)
+            ?.items
+            .orEmpty()
+            .mapNotNull { booking ->
+                val until = booking.dateChoice?.let { Instant.parseOrNull(it.answerBy) }
+                until?.let { booking.ref to it }
+            }.toMap()
 
     /**
      * Each visit after the first (M3-M0 review #11): all three sections are read again, so a hold placed on the
@@ -272,6 +313,7 @@ internal class MyTripsViewModel(
                 when (val result = repository.allBookings(BookingList.Upcoming)) {
                     is AppResult.Success -> {
                         _uiState.update { it.copy(upcoming = SectionLoad.Loaded(result.data), upcomingKeptSince = null) }
+                        upcomingReads.update { it + 1 }
                         // On a scope of its own, after the list is shown: the codes never hold the list or the pull up.
                         // A list that changed (a refund re-issues a code without changing its status) asks again for every
                         // code, each with its tag; only an unchanged one (a 304) may skip those checked a moment ago.
@@ -344,6 +386,9 @@ internal class MyTripsViewModel(
         if (this is SectionLoad.Loaded && read is SectionLoad.Failed) this else read
 
     private companion object {
+        /** A phone that slept, or whose clock was set, is noticed within this. */
+        val CHOICE_RECHECK = 1.minutes
+
         val PAGING =
             PagingConfig(
                 pageSize = MyTripsApiService.PAGE_SIZE,

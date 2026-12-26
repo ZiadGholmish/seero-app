@@ -352,6 +352,32 @@ class NotificationsScreenshotTest {
         )
     }
 
+    /** ML-M1: a question to the traveller, and a host's notices about their dates with too few bookings. */
+    @Test
+    fun lowBookingsArabic() = shoot("alerts_low_bookings", AppLanguage.ARABIC, entries = lowBookings(AppLanguage.ARABIC))
+
+    @Test
+    fun lowBookingsEnglish() = shoot("alerts_low_bookings", AppLanguage.ENGLISH, entries = lowBookings(AppLanguage.ENGLISH))
+
+    private fun lowBookings(language: AppLanguage): List<InboxEntry> {
+        val ar = language == AppLanguage.ARABIC
+        val trip = pick(ar, "الفجر على بحيرة البرلس · السبت 17 أكتوبر", "Dawn on Lake Burullus · Sat 17 Oct")
+
+        fun notice(
+            kind: AlertKind,
+            arabic: String,
+            english: String,
+        ) = row(kind.name, kind, pick(ar, arabic, english), trip, minutesAgo = 5, read = kind != AlertKind.DateChoice)
+        return listOf(
+            InboxEntry.Header(InboxGroup.Today, InboxOwner.Account),
+            notice(AlertKind.DateChoice, "مستنيين ردك", "We need your answer"),
+            notice(AlertKind.HostDateBelowMinimum, "الحجوزات لسه قليلة", "Few bookings so far"),
+            notice(AlertKind.HostDateChoiceSent, "خيّرنا المسافرين", "We asked the travellers"),
+            notice(AlertKind.HostDateRunAnyway, "الرحلة ماشية", "The trip is running"),
+            notice(AlertKind.HostDateCalledOff, "الرحلة اتلغت", "The date is called off"),
+        )
+    }
+
     private fun pick(
         ar: Boolean,
         arabic: String,

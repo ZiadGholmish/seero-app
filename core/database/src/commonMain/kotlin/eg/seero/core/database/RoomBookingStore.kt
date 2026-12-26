@@ -280,12 +280,13 @@ internal class RoomBookingStore(
 
     override suspend fun confirmCode(
         ref: String,
+        etag: String?,
         checkedAt: Instant,
         skew: Duration,
         epoch: StoreEpoch,
     ): Boolean =
         writeIfCurrent(epoch) {
-            dao.touchCode(OWNER_ACCOUNT, ref, checkedAt.toEpochMilliseconds(), skew.inWholeMilliseconds) > 0
+            dao.touchCode(OWNER_ACCOUNT, ref, etag, checkedAt.toEpochMilliseconds(), skew.inWholeMilliseconds) > 0
         }
 
     override suspend fun forgetCode(ref: String) {

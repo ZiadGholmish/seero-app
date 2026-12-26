@@ -117,6 +117,60 @@ internal data class ChangeBookingDateRequest(
     val date: LocalDate? = null,
 )
 
+/** openapi `BookingOpenChoice` (`Booking.dateChoice`, ML-B2): the date asked about, and until when it may be answered. */
+@Serializable
+internal data class BookingOpenChoiceDto(
+    val departureId: String,
+    val answerBy: String,
+)
+
+/**
+ * openapi `BookingDateChoice` (`getMyBookingDateChoice`, ML-B2): the traveller's choice when their date has too few
+ * bookings to run. [state] (`OPEN`, `ANSWERED`, `CLOSED`) is a string, so a value added later cannot fail the decode.
+ * [move] is only there while OPEN: where the booking may move, with the rules of [BookingDateChangeOptionsDto] but not
+ * counted nor limited. [refund] is what cancelling gives back while OPEN, and what was approved once the booking is
+ * cancelled. CLOSED without a [refund]: nothing was cancelled (yet), and the app must not say it will be.
+ */
+@Serializable
+internal data class BookingDateChoiceDto(
+    val ref: String,
+    val departureId: String,
+    val date: LocalDate,
+    val state: String,
+    val answerBy: String,
+    val move: BookingDateChangeOptionsDto? = null,
+    val refund: MoneyDto? = null,
+    val answer: BookingDateChoiceAnswerDto? = null,
+)
+
+/** openapi `BookingDateChoiceAnswer` (ML-B2). [kind] (`MOVED`, `CANCELLED`) and [by] (`TRAVELLER`, `STAFF`) are strings, as above. */
+@Serializable
+internal data class BookingDateChoiceAnswerDto(
+    val kind: String,
+    val by: String,
+    val at: String,
+    val toDepartureId: String? = null,
+    val toDate: LocalDate? = null,
+)
+
+/**
+ * openapi `AnswerDateChoiceRequest` (`answerMyBookingDateChoice`, ML-B2). [departureId] is the date **asked about**, not the
+ * new one. [toDepartureId] and [toDate] only with `MOVE` (the server refuses them on `CANCEL`); [toDate] is the day the
+ * picker showed, as [ChangeBookingDateRequest.date]. The route has no idempotency key: the same body again is the retry.
+ */
+@Serializable
+internal data class AnswerDateChoiceRequest(
+    val departureId: String,
+    val answer: String,
+    val toDepartureId: String? = null,
+    val toDate: LocalDate? = null,
+) {
+    companion object {
+        const val MOVE = "MOVE"
+        const val CANCEL = "CANCEL"
+    }
+}
+
 /**
  * openapi `TripDetail.policy`. [maxPartySize] is the stepper's upper bound (`policy.maxPartySize`). The free-cancellation
  * window ([freeCancellationDays] since MS-B1, [freeCancellationHours] before) is decoded but not shown here: the trip page
@@ -325,6 +379,12 @@ internal data class BookingDto(
      * the ticket shows the discount offline too.
      */
     val promo: AppliedPromoDto? = null,
+    /**
+     * Since ML-B2, on every answer that is a `Booking`: its date has too few bookings and the traveller may still answer
+     * whether to move or cancel ([BookingDateChoiceDto]). Absent once answered, after `answerBy` and on every other
+     * booking. Kept with the booking on the phone, so a reader judges `answerBy` by the server's clock.
+     */
+    val dateChoice: BookingOpenChoiceDto? = null,
 )
 
 /**

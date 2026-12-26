@@ -12,6 +12,7 @@ import androidx.navigation.toRoute
 import eg.seero.core.designsystem.theme.SeeroDestination
 import eg.seero.feature.booking.presentation.BookingConfirmedScreen
 import eg.seero.feature.booking.presentation.BookingScreen
+import eg.seero.feature.booking.presentation.DateChoiceScreen
 import eg.seero.feature.booking.presentation.HoldScreen
 import eg.seero.feature.booking.presentation.OpenHoldScreen
 import eg.seero.feature.booking.presentation.TicketCallbacks
@@ -130,19 +131,28 @@ fun NavController.openHeldSeats(hold: HoldRoute) =
  * The booking's ticket. [onBack] is its bar's back button; [onDone] the "My trips" button after paying (GAP-M2:
  * wire it to the My trips tab). Opened as details (MV-M6, [navigateToBookingDetails]): [onViewTrip] opens the trip's page (slug),
  * and [onRateTrip] the review page of booking `ref` (feature:reviews), offered when the booking may be reviewed.
+ * [onAnswerChoice] while the booking's date has too few bookings and an answer is awaited (ML-M1): wire it to
+ * [navigateToDateChoice].
  */
 fun NavGraphBuilder.bookingConfirmedScreen(
     onDone: () -> Unit,
     onBack: () -> Unit = onDone,
     onViewTrip: (slug: String) -> Unit = {},
     onRateTrip: (ref: String, title: String?) -> Unit = { _, _ -> },
+    onAnswerChoice: (ref: String) -> Unit = {},
 ) {
     composable<BookingConfirmedRoute> { entry ->
         val route = entry.toRoute<BookingConfirmedRoute>()
         // One instance for the destination's life: the graph's lambdas do not change, so the ticket need not redraw for them.
         val actions =
-            remember(onBack, onDone, onViewTrip, onRateTrip) {
-                TicketCallbacks(onBack = onBack, onDone = onDone, onViewTrip = onViewTrip, onRateTrip = onRateTrip)
+            remember(onBack, onDone, onViewTrip, onRateTrip, onAnswerChoice) {
+                TicketCallbacks(
+                    onBack = onBack,
+                    onDone = onDone,
+                    onViewTrip = onViewTrip,
+                    onRateTrip = onRateTrip,
+                    onAnswerChoice = onAnswerChoice,
+                )
             }
         SeeroDestination(this) {
             BookingConfirmedScreen(
@@ -152,6 +162,39 @@ fun NavGraphBuilder.bookingConfirmedScreen(
             )
         }
     }
+}
+
+/**
+ * The choice when a booking's date has too few bookings (ML-M1). [onOpenBooking] once it is settled, or when the booking was
+ * never asked: wire it to [openBookingFromChoice]. [onSignIn] when signed out: wire it to the sign-in, on top of this page.
+ */
+fun NavGraphBuilder.dateChoiceScreen(
+    onBack: () -> Unit,
+    onOpenBooking: (ref: String) -> Unit,
+    onSignIn: () -> Unit,
+) {
+    composable<DateChoiceRoute> { entry ->
+        val ref = entry.toRoute<DateChoiceRoute>().ref
+        SeeroDestination(this) { DateChoiceScreen(ref = ref, onBack = onBack, onOpenBooking = { onOpenBooking(ref) }, onSignIn = onSignIn) }
+    }
+}
+
+/** The choice of booking [ref], on top of what is open; the same one already on top (its push twice) is not stacked again. */
+fun NavController.navigateToDateChoice(ref: String) {
+    val top = currentBackStackEntry
+    if (top?.destination?.hasRoute<DateChoiceRoute>() == true && top.toRoute<DateChoiceRoute>().ref == ref) return
+    navigate(DateChoiceRoute(ref))
+}
+
+/**
+ * From the choice to the booking's details: a fresh page in the choice's place, so it opens on the booking as the answer
+ * left it, with its new code. The same booking's old details under the choice go too; another booking's stay.
+ */
+fun NavController.openBookingFromChoice(ref: String) {
+    if (currentBackStackEntry?.destination?.hasRoute<DateChoiceRoute>() == true) popBackStack()
+    val under = currentBackStackEntry
+    if (under?.destination?.hasRoute<BookingConfirmedRoute>() == true && under.toRoute<BookingConfirmedRoute>().ref == ref) popBackStack()
+    navigateToBookingDetails(ref)
 }
 
 /**

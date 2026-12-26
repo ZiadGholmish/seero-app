@@ -54,6 +54,7 @@ internal class RecordingTicketCodes : TicketCodeStore {
 
     override suspend fun confirmCode(
         ref: String,
+        etag: String?,
         checkedAt: Instant,
         skew: Duration,
         epoch: StoreEpoch,

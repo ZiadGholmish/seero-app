@@ -61,6 +61,31 @@ class DeepLinkInboxTest {
     }
 
     @Test
+    fun `a tapped too-few-bookings push waits for the NavHost - is taken once - and the last tap wins - ML-M1`() {
+        val date = PushPage.HostDate("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e")
+        inbox.offerPage(PushPage.DateChoice("not a ref/.."))
+        inbox.offerPage(PushPage.HostDate("not-an-id"))
+        assertNull(inbox.pendingPage.value)
+
+        inbox.offerBooking("BRL-7K4M2X9P")
+        inbox.offerPage(date)
+        assertNull(inbox.pendingBooking.value)
+        assertEquals(date, inbox.takePage())
+        assertNull(inbox.takePage())
+
+        listOf<() -> Unit>(
+            { inbox.offer("https://seero.eg/t/burullus-dawn") },
+            { inbox.offerHold("BRL-7K4M2X9P") },
+            { inbox.offerBooking("BRL-7K4M2X9P") },
+            { inbox.offerAssignment("7b0e2c1a-4d5f-4a8b-9c3d-1e2f3a4b5c6d") },
+        ).forEach { later ->
+            inbox.offerPage(PushPage.GuideAssignments)
+            later()
+            assertNull(inbox.pendingPage.value)
+        }
+    }
+
+    @Test
     fun `the last tap wins between a booking - a hold and a link`() {
         inbox.offerBooking("BRL-7K4M2X9P")
         inbox.offerHold("BRL-OTHER001")

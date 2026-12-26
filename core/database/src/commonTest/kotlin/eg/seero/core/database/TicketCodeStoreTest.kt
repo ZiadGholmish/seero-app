@@ -35,13 +35,25 @@ class TicketCodeStoreTest : DatabaseTest() {
             assertEquals(code(), store.code(REF))
 
             val later = Instant.parse("2026-11-19T11:00:00Z")
-            assertTrue(store.confirmCode(REF, later, skew = 3.minutes, epoch = store.epoch()))
+            assertTrue(store.confirmCode(REF, code().etag, later, skew = 3.minutes, epoch = store.epoch()))
 
             val kept = assertNotNull(store.code(REF))
             assertEquals(later, kept.checkedAt)
             assertEquals(3.minutes, kept.skew)
             assertEquals(code().qrPayload, kept.qrPayload, "a 304 changes nothing else")
-            assertFalse(store.confirmCode("BRL-NONE", later, Duration.ZERO, store.epoch()), "nothing kept to confirm")
+            assertFalse(store.confirmCode("BRL-NONE", code().etag, later, Duration.ZERO, store.epoch()), "nothing kept to confirm")
+        }
+
+    /** ML-M1: when a code was confirmed decides whether a move left it behind, so a late 304 must not date another code. */
+    @Test
+    fun `a 304 about a code replaced meanwhile says nothing about the new one`() =
+        runTest {
+            store.saveCode(code(), store.epoch())
+
+            val later = Instant.parse("2026-11-19T11:00:00Z")
+            assertFalse(store.confirmCode(REF, "W/\"replaced\"", later, skew = 3.minutes, epoch = store.epoch()))
+
+            assertEquals(code(), store.code(REF))
         }
 
     @Test
@@ -54,7 +66,7 @@ class TicketCodeStoreTest : DatabaseTest() {
 
             assertNull(store.code(REF))
             assertFalse(store.saveCode(code(), before), "fetched before the sign-out: not kept for the next account")
-            assertFalse(store.confirmCode(REF, ANSWERED, Duration.ZERO, before))
+            assertFalse(store.confirmCode(REF, code().etag, ANSWERED, Duration.ZERO, before))
             assertNull(store.code(REF))
         }
 
@@ -136,6 +148,19 @@ class TicketCodeStoreTest : DatabaseTest() {
             assertNull(store.code("BRL-B"))
         }
 
+    /** ML-M1: in one transaction, so the app killed right after a booking read again leaves no old code beside its new date. */
+    @Test
+    fun `a booking's details showing it on another day drop its code with the same write`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveDetail(StoredDetail(row(REF), "W/\"d\"", ANSWERED, "ar"), null, epoch)
+            store.saveCode(code(), epoch)
+
+            store.saveDetail(StoredDetail(row(REF, date = "2026-11-28"), "W/\"e\"", ANSWERED, "ar"), null, epoch)
+
+            assertNull(store.code(REF))
+        }
+
     @Test
     fun `a code answered after its booking was kept cancelled or moved is not kept`() =
         runTest {
@@ -160,7 +185,7 @@ class TicketCodeStoreTest : DatabaseTest() {
             // Kept while good, then pruned by the next write once the server's clock is past its day.
             store.saveCode(code("BRL-B"), epoch)
             store.saveCode(code("BRL-OLD", validFrom = "2026-11-19T00:00:00+02:00", validUntil = "2026-11-20T00:00:00+02:00"), epoch)
-            store.confirmCode("BRL-OLD", ANSWERED, skew = 12.hours, epoch = epoch)
+            store.confirmCode("BRL-OLD", code("BRL-OLD").etag, ANSWERED, skew = 12.hours, epoch = epoch)
             store.prune()
 
             assertNull(store.code("BRL-OLD"), "server time 22:00Z on the 19th: the 20th has begun in Cairo")

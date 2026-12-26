@@ -74,9 +74,11 @@ fun App(
     val pendingBooking by AppDeepLinkInbox.pendingBooking.collectAsStateWithLifecycle()
     // And a tapped `guide_assignment` push (MG-M2): guide mode's Assignments, in Home's stack.
     val pendingAssignment by AppDeepLinkInbox.pendingAssignment.collectAsStateWithLifecycle()
+    // And a tapped push about a date with too few bookings (ML-M1).
+    val pendingPage by AppDeepLinkInbox.pendingPage.collectAsStateWithLifecycle()
     // Synchronous, so a keyed SideEffect (Compose 1.12) rather than a coroutine (Compose audit L9).
-    SideEffect(pendingLink, pendingHold, pendingBooking, pendingAssignment) {
-        if (listOf(pendingLink, pendingHold, pendingBooking, pendingAssignment).any { it != null }) tabs.select(AppTab.Home)
+    SideEffect(pendingLink, pendingHold, pendingBooking, pendingAssignment, pendingPage) {
+        if (listOf(pendingLink, pendingHold, pendingBooking, pendingAssignment, pendingPage).any { it != null }) tabs.select(AppTab.Home)
     }
 
     // A language switch rebuilds every tab's NavHost at its root: the tab state hears of each language, so a stack

@@ -15,6 +15,7 @@ import eg.seero.feature.booking.data.NO_TICKET_CODES
 import eg.seero.feature.booking.model.BookingCancellationQuoteDto
 import eg.seero.feature.booking.model.BookingDto
 import eg.seero.feature.booking.model.BookingGuideDto
+import eg.seero.feature.booking.model.BookingOpenChoiceDto
 import eg.seero.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -69,6 +70,8 @@ internal data class BookingConfirmedUiState(
     val dateSheet: DateSheet? = null,
     /** MR-M1: the date the booking was just moved to from this page; the ticket says so above its new code. */
     val movedTo: LocalDate? = null,
+    /** ML-M1: the choice the traveller may still answer by the server-corrected clock (`Booking.dateChoice`); null otherwise. */
+    val openChoice: BookingOpenChoiceDto? = null,
     /** MGV-M1: the guides who worked the booking's date, on the details of a paid booking once its date has ended. */
     val guides: List<BookingGuideDto> = emptyList(),
     /** The "Report <guide>" sheet, while open. */
@@ -164,6 +167,30 @@ internal class BookingConfirmedViewModel(
         load()
         followBoardingWindow()
         followConnectivity()
+        followOpenChoice()
+    }
+
+    /**
+     * ML-M1: "We need your answer" while [BookingDto.dateChoice] is there and its time is not over. A booking kept on the
+     * phone may carry a choice long past, so the time is judged by the server-corrected clock, waiting as
+     * [followBoardingWindow] does, and again with each change of the code, whose answer is what corrects that clock.
+     */
+    private fun followOpenChoice() {
+        viewModelScope.launch {
+            uiState.map { it.booking?.dateChoice to it.boarding }.distinctUntilChanged().collectLatest { (choice, _) ->
+                val until = choice?.let { instantOrNull(it.answerBy) }
+                var now = if (until != null) repository.ticketClock(ref) else null
+                while (true) {
+                    val open = choice.takeIf { until == null || now == null || now < until }
+                    _uiState.update { it.copy(openChoice = open) }
+                    if (open == null || until == null || now == null) return@collectLatest
+                    delay((until - now).coerceAtMost(WINDOW_RECHECK))
+                    val after = repository.ticketClock(ref)
+                    if (after == now) return@collectLatest
+                    now = after
+                }
+            }
+        }
     }
 
     /**
@@ -367,8 +394,10 @@ internal class BookingConfirmedViewModel(
                 // the background, yesterday's code must not stand as boarding now while the read is on its way, or after it
                 // fails offline.
                 rejudgeShownCode()
+                val current = adoptNewerKept(shownBooking)
+                dropForgottenCode(current)
                 coroutineScope {
-                    val early = if (shownBooking.ticketState == TicketState.Confirmed) async { repository.ticket(ref) } else null
+                    val early = if (current.ticketState == TicketState.Confirmed) async { repository.ticket(ref) } else null
                     when (val result = repository.bookingByRef(ref)) {
                         is AppResult.Success -> {
                             val boarding =
@@ -376,7 +405,7 @@ internal class BookingConfirmedViewModel(
                                     result.data,
                                     early,
                                     shown = _uiState.value.boarding as? BoardingCode.Shown,
-                                    moved = shownBooking.movedFrom(result.data),
+                                    moved = current.movedFrom(result.data),
                                 )
                             _uiState.update { it.copy(booking = result.data, boarding = boarding, keptSince = null) }
                             loadQuote(result.data)
@@ -397,6 +426,51 @@ internal class BookingConfirmedViewModel(
                     }
                 }
             }
+    }
+
+    /**
+     * ML-M1: back from the choice page, where the booking was moved or cancelled: the booking kept on the phone is then
+     * newer than the one on screen. It takes its place before the server is asked, and the old date's code goes at once,
+     * so neither stands if that read fails. Answers the booking now on screen.
+     */
+    private suspend fun adoptNewerKept(shown: BookingDto): BookingDto {
+        val kept = repository.keptBooking(ref)?.booking ?: return shown
+        val moved = shown.movedFrom(kept)
+        if (!moved && kept.ticketState == shown.ticketState) return shown
+        if (!kept.newerThan(shown)) return shown
+        val confirmed = kept.ticketState == TicketState.Confirmed
+        _uiState.update {
+            it.copy(
+                booking = kept,
+                boarding = if (confirmed) BoardingCode.Loading else BoardingCode.None,
+                cancelOffer = CancelOffer.None,
+                dateOffer = DateChangeOffer.None,
+                pickupChoices = null,
+                movedTo = if (moved && confirmed) kept.date else it.movedTo,
+            )
+        }
+        return kept
+    }
+
+    /**
+     * ML-M1: back from the choice page, which found the booking moved or cancelled but could not read it: the booking kept is
+     * still the old one, but its code was forgotten, or My trips has fetched the new one since. The one on screen goes too, or
+     * it would stand if this read fails as well.
+     * Only for a booking whose traveller was asked; any other keeps its code on screen as before.
+     */
+    private suspend fun dropForgottenCode(shown: BookingDto) {
+        val onScreen = _uiState.value.boarding as? BoardingCode.Shown ?: return
+        // A page opened before the travellers were asked does not carry the question; the booking kept since does.
+        val asked = shown.dateChoice ?: repository.keptBooking(ref)?.booking?.dateChoice
+        if (asked == null || repository.savedTicket(ref) == onScreen.code) return
+        _uiState.update { if (it.boarding is BoardingCode.Shown) it.copy(boarding = BoardingCode.Loading) else it }
+    }
+
+    /** Read from the server later than [other], by the server's own clock; false when either does not say. */
+    private fun BookingDto.newerThan(other: BookingDto): Boolean {
+        val at = instantOrNull(serverNow)
+        val otherAt = instantOrNull(other.serverNow)
+        return at != null && otherAt != null && at > otherAt
     }
 
     // ---------- changing the pickup (MK-M1) ----------
@@ -832,7 +906,7 @@ private const val STATUS_CANCELLED = "CANCELLED"
  * between two buses of one date. Only when both carry it: a booking kept on the phone before MPC-B2 (or read from an
  * older server) has none, and "none" against an id is not a move, so the date decides then.
  */
-private fun BookingDto?.movedFrom(after: BookingDto): Boolean {
+internal fun BookingDto?.movedFrom(after: BookingDto): Boolean {
     if (this == null) return false
     val before = departureId
     val now = after.departureId

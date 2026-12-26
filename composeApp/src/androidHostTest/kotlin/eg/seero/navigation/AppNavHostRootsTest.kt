@@ -16,12 +16,15 @@ import eg.seero.deeplink.BookingLinkResolver
 import eg.seero.di.AppLanguageState
 import eg.seero.feature.booking.navigation.BookingConfirmedRoute
 import eg.seero.feature.booking.navigation.BookingRoute
+import eg.seero.feature.booking.navigation.DateChoiceRoute
 import eg.seero.feature.booking.navigation.HoldRoute
 import eg.seero.feature.booking.navigation.navigateToBooking
 import eg.seero.feature.booking.navigation.navigateToBookingByRef
 import eg.seero.feature.booking.navigation.navigateToBookingConfirmed
 import eg.seero.feature.booking.navigation.navigateToBookingDetails
+import eg.seero.feature.booking.navigation.navigateToDateChoice
 import eg.seero.feature.booking.navigation.navigateToHold
+import eg.seero.feature.booking.navigation.openBookingFromChoice
 import eg.seero.feature.guide.navigation.GuideDaysRoute
 import eg.seero.feature.guide.navigation.GuideFormRoute
 import eg.seero.feature.guide.navigation.GuideRoute
@@ -35,6 +38,10 @@ import eg.seero.feature.host.navigation.HostsRoute
 import eg.seero.feature.host.navigation.HostsTabRoute
 import eg.seero.feature.host.navigation.navigateToHostProfile
 import eg.seero.feature.host.navigation.navigateToHosts
+import eg.seero.feature.hostworkspace.navigation.HostDepartureRoute
+import eg.seero.feature.hostworkspace.navigation.HostModeRoute
+import eg.seero.feature.hostworkspace.navigation.navigateToHostDate
+import eg.seero.feature.hostworkspace.navigation.popToHostMode
 import eg.seero.feature.map.navigation.TripMapRoute
 import eg.seero.feature.mytrips.navigation.MyTripsRoute
 import eg.seero.feature.notifications.navigation.NotificationsRoute
@@ -69,6 +76,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -502,6 +510,45 @@ class AppNavHostRootsTest {
         assertEquals(BookingConfirmedRoute(REF, details = true), nav.currentBackStackEntry!!.toRoute<BookingConfirmedRoute>())
     }
 
+    /**
+     * ML-M1: answered, the booking opens afresh in the choice's place, so its ticket is the new one; its old details under
+     * the choice go too, but another booking's stay.
+     */
+    @Test
+    fun `an answered choice gives way to fresh details - another booking's under it stay`() {
+        show(start = MyTripsRoute)
+        onUi { nav.navigateToBookingDetails(REF) }
+        val old = nav.currentBackStackEntry!!.id
+        onUi { nav.navigateToDateChoice(REF) }
+        onUi { nav.navigateToDateChoice(REF) }
+        assertEquals(listOf(MY_TRIPS, DETAILS, CHOICE), screens(), "the same choice is not stacked twice")
+
+        onUi { nav.openBookingFromChoice(REF) }
+        assertEquals(listOf(MY_TRIPS, DETAILS), screens())
+        assertNotEquals(old, nav.currentBackStackEntry!!.id)
+
+        onUi { nav.navigateToDateChoice("BRL-OTHER001") }
+        onUi { nav.openBookingFromChoice("BRL-OTHER001") }
+        assertEquals(listOf(MY_TRIPS, DETAILS, DETAILS), screens())
+        assertEquals("BRL-OTHER001", nav.currentBackStackEntry!!.toRoute<BookingConfirmedRoute>().ref)
+    }
+
+    /** ML-M1: signed out of host mode, the date gives way to host mode under it, which shows its sign-in. */
+    @Test
+    fun `a host's notice opens its date over host mode - each date its own page`() {
+        show(start = TripListRoute)
+        onUi { nav.navigateToHostDate("d-1") }
+        onUi { nav.navigateToHostDate("d-1") }
+        assertEquals(listOf(TripListRoute::class.simpleName, HOST_MODE, HOST_DATE), screens())
+
+        onUi { nav.navigateToHostDate("d-2") }
+        assertEquals(listOf(TripListRoute::class.simpleName, HOST_MODE, HOST_DATE, HOST_DATE), screens())
+        assertEquals("d-2", nav.currentBackStackEntry!!.toRoute<HostDepartureRoute>().departureId)
+
+        onUi { nav.popToHostMode() }
+        assertEquals(listOf(TripListRoute::class.simpleName, HOST_MODE), screens())
+    }
+
     // ---------- Plumbing ----------
 
     /** A fresh controller and NavHost started at [start]; a test may call it once per tab. */
@@ -538,6 +585,9 @@ class AppNavHostRootsTest {
                         composable<HoldRoute> {}
                         composable<BookingConfirmedRoute> {}
                         composable<WriteReviewRoute> {}
+                        composable<DateChoiceRoute> {}
+                        composable<HostModeRoute> {}
+                        composable<HostDepartureRoute> {}
                         composable<CollectionRoute> {}
                     }
                 }
@@ -578,6 +628,11 @@ class AppNavHostRootsTest {
         )
 
     private companion object {
+        val MY_TRIPS = MyTripsRoute::class.simpleName
+        val DETAILS = BookingConfirmedRoute::class.simpleName
+        val CHOICE = DateChoiceRoute::class.simpleName
+        val HOST_MODE = HostModeRoute::class.simpleName
+        val HOST_DATE = HostDepartureRoute::class.simpleName
         const val SLUG = "lake-burullus-birds"
         const val COLLECTION = "all-in-trips"
         const val OTHER_SLUG = "rosetta-day"

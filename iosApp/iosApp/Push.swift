@@ -77,9 +77,17 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         let ref = data["ref"] as? String
         // A guide's `guide_assignment` push (MG-M2) carries its `assignmentId` and no link or ref.
         let assignmentId = data["assignmentId"] as? String
+        // A host's or a guide's push about one of their dates (ML-M1) carries its `departureId`.
+        let departureId = data["departureId"] as? String
         DispatchQueue.main.async {
-            if link != nil || ref != nil || assignmentId != nil { TabBarModel.shared.showHomeForLink() }
-            MainViewControllerKt.onPushOpened(link: link, type: type, ref: ref, assignmentId: assignmentId)
+            if link != nil || ref != nil || assignmentId != nil || departureId != nil { TabBarModel.shared.showHomeForLink() }
+            MainViewControllerKt.onPushOpened(
+                link: link,
+                type: type,
+                ref: ref,
+                assignmentId: assignmentId,
+                departureId: departureId
+            )
             completionHandler()
         }
     }

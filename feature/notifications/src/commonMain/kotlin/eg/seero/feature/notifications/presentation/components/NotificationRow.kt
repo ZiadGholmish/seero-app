@@ -331,16 +331,21 @@ private data class KindTint(
  * Handoff §3's table: hold expiring error, seat opened success, host message quaternary, booking confirmed and trip
  * reminder primary, review approved secondary, review not published neutral. The types added since are ours: a
  * cancelled booking error, a refund success, a moved date, a changed booking or a booking moved to another date (MR-M1)
- * primary, a broadcast secondary.
+ * primary, a broadcast secondary. Too few bookings (ML-M1): a question or a warning quaternary, a date that runs success,
+ * one called off error.
  */
 @Composable
 private fun AlertKind.tint(): KindTint {
     val c = MaterialTheme.colorScheme
     val x = SeeroTheme.colors
     return when (this) {
-        AlertKind.HoldExpiring, AlertKind.BookingCancelled -> KindTint(c.errorContainer, c.onErrorContainer)
-        AlertKind.SeatOpened, AlertKind.BookingRefund -> KindTint(x.successContainer, x.onSuccessContainer)
-        AlertKind.HostMessage -> KindTint(x.quaternaryContainer, x.onQuaternaryContainer)
+        AlertKind.HoldExpiring, AlertKind.BookingCancelled, AlertKind.HostDateCalledOff -> KindTint(c.errorContainer, c.onErrorContainer)
+        AlertKind.SeatOpened, AlertKind.BookingRefund, AlertKind.HostDateKeptRunning, AlertKind.HostDateRunAnyway ->
+            KindTint(x.successContainer, x.onSuccessContainer)
+        AlertKind.HostMessage, AlertKind.DateChoice, AlertKind.DateChoiceReminder, AlertKind.HostDateBelowMinimum,
+        AlertKind.HostDateChoiceSent, AlertKind.HostDateHandBookedLeft,
+        ->
+            KindTint(x.quaternaryContainer, x.onQuaternaryContainer)
         AlertKind.BookingConfirmed, AlertKind.TripReminder, AlertKind.DateMoved, AlertKind.BookingChanged,
         AlertKind.BookingDateChanged,
         ->
@@ -366,6 +371,10 @@ private val AlertKind.icon: SeeroIcons
             AlertKind.BookingChanged -> SeeroIcons.Schedule
             AlertKind.BookingDateChanged -> SeeroIcons.CalendarMonth
             AlertKind.Broadcast -> SeeroIcons.Campaign
+            AlertKind.DateChoice, AlertKind.DateChoiceReminder -> SeeroIcons.CalendarMonth
+            AlertKind.HostDateBelowMinimum, AlertKind.HostDateChoiceSent, AlertKind.HostDateHandBookedLeft -> SeeroIcons.Groups
+            AlertKind.HostDateKeptRunning, AlertKind.HostDateRunAnyway -> SeeroIcons.DirectionsBus
+            AlertKind.HostDateCalledOff -> SeeroIcons.EventBusy
             AlertKind.Other -> SeeroIcons.Notifications
         }
 

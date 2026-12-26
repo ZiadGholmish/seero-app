@@ -10,9 +10,11 @@ import eg.seero.feature.hostworkspace.data.FakeHostWorkspaceRepository
 import eg.seero.feature.hostworkspace.data.apiError
 import eg.seero.feature.hostworkspace.data.sampleDeparture
 import eg.seero.feature.hostworkspace.data.sampleFigures
+import eg.seero.feature.hostworkspace.data.sampleLowBookings
 import eg.seero.feature.hostworkspace.data.sampleTravellers
 import eg.seero.feature.hostworkspace.model.HostBroadcastDto
 import eg.seero.feature.hostworkspace.model.HostDepartureStatus
+import eg.seero.feature.hostworkspace.model.HostLowBookingsState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -542,6 +544,29 @@ class HostDepartureViewModelTest {
             )
             assertEquals(2, repository.departureReads.size)
         }
+
+    @Test
+    fun `asked travellers may answer until the server's time - and not after it - ML-M1`() =
+        runViewModelTest {
+            val low = sampleLowBookings("CHOICE_SENT", asked = true)
+            val repository = FakeHostWorkspaceRepository(departure = { AppResult.Success(sampleDeparture(lowBookings = low)) })
+            val until = Instant.parse("2026-11-20T18:00:00Z")
+
+            assertEquals(until, viewModel(repository).uiState.value.answersUntil)
+            assertNull(viewModel(repository, clock(until)).uiState.value.answersUntil, "the state may outlast the time")
+            assertNull(viewModel(FakeHostWorkspaceRepository()).uiState.value.answersUntil)
+        }
+
+    @Test
+    fun `a date whose travellers were asked sells no more - a state from later reads as asked - ML-M1`() {
+        assertTrue(sampleLowBookings("BELOW_MINIMUM").selling)
+        assertTrue(sampleLowBookings("KEPT_RUNNING").selling)
+        assertFalse(sampleLowBookings("KEPT_RUNNING", asked = true).selling)
+        assertFalse(sampleLowBookings("CHOICE_SENT", asked = true).selling)
+        assertFalse(sampleLowBookings("HAND_BOOKED_LEFT", asked = true).selling)
+        assertFalse(sampleLowBookings("A_STATE_FROM_LATER").selling)
+        assertEquals(HostLowBookingsState.ChoiceSent, HostLowBookingsState.of("A_STATE_FROM_LATER"))
+    }
 
     private companion object {
         val START: Instant = Instant.parse("2026-11-20T10:00:00Z")

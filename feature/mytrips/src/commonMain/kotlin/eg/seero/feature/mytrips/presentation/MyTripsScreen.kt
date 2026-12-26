@@ -281,7 +281,8 @@ private fun LazyListScope.signedIn(
             is SectionBlock.Rows -> {
                 header(section, block.count)
                 when (section) {
-                    MyTripsSection.Upcoming -> upcomingRows(state.upcoming, actions, online = !state.offline)
+                    MyTripsSection.Upcoming ->
+                        upcomingRows(state.upcoming, state.answerNeeded, actions, online = !state.offline)
                     MyTripsSection.Waitlist -> waitlistRows(state.waitlist, actions)
                     MyTripsSection.Past -> pastRows(past, actions, online = !state.offline)
                 }
@@ -315,6 +316,7 @@ private fun LazyListScope.header(
 
 private fun LazyListScope.upcomingRows(
     load: SectionLoad<MyBookingDto>,
+    answerNeeded: Set<String>,
     actions: MyTripsActions,
     online: Boolean,
 ) {
@@ -328,6 +330,7 @@ private fun LazyListScope.upcomingRows(
             // A day trip that ended today is still Upcoming and may already be rated: offline, its "Rate your trip" waits
             // for a connection as on Past (MO-M3; M3-M17 review #4).
             rateEnabled = online,
+            answerNeeded = booking.ref in answerNeeded,
         )
     }
 }

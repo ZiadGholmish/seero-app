@@ -103,6 +103,7 @@ import eg.seero.feature.hostworkspace.model.HostMeDto
 import eg.seero.feature.hostworkspace.presentation.components.InitialDisc
 import eg.seero.feature.hostworkspace.presentation.components.SeatBar
 import eg.seero.feature.hostworkspace.presentation.components.cairoMoment
+import eg.seero.feature.hostworkspace.presentation.components.lowBookingsBadge
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -469,6 +470,8 @@ private fun DepartureRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        // ML-M1: on its own line, as the state's words are longer than the day's row has room for.
+        item.lowBookings?.let { SeeroBadge(props = lowBookingsBadge(it)) }
         val calledOff = item.status == HostDepartureStatus.CANCELLED
         // M6-M6: the counts line is the card's one description; the bar under it is the same fact at a glance (silent).
         Text(

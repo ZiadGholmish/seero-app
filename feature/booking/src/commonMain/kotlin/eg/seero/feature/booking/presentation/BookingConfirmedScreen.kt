@@ -256,12 +256,22 @@ internal fun BookingConfirmedScreen(
                 TicketDateChange(offer = state.dateOffer, onChange = viewModel::openDateChange, movedTo = state.movedTo),
                 // MGV-M1: the details only (the view model reads the guides there alone).
                 TicketGuides(guides = state.guides, onReport = viewModel::openGuideReport),
+                // ML-M1: on the details only; right after paying the page is the confirmation.
+                state.openChoice
+                    ?.takeIf { entry == TicketEntry.Details }
+                    ?.let { TicketChoice(answerBy = it.answerBy, onOpen = { actions.onAnswerChoice(booking.ref) }) },
             )
         }
     }
     // The traveller's own cancel (M6-M1): the confirm sheet over the details.
     state.cancelSheet?.let {
-        CancelSheetHost(it, onConfirm = viewModel::confirmCancel, onDismiss = viewModel::dismissCancel, offline = state.offline)
+        CancelSheetHost(
+            sheet = it,
+            onConfirm = viewModel::confirmCancel,
+            onDismiss = viewModel::dismissCancel,
+            offline = state.offline,
+            asked = booking?.dateChoice != null,
+        )
     }
     // MK-M1: "Change pickup" over the details.
     state.pickupSheet?.let { sheet ->
@@ -356,13 +366,15 @@ internal enum class TicketEntry {
 
 /**
  * Where the ticket's buttons lead, all wired in `:composeApp`: [onBack] the bar's back button, [onDone] "My trips" after
- * paying, [onViewTrip] the trip's page (feature:trip-details), [onRateTrip] the review page (feature:reviews).
+ * paying, [onViewTrip] the trip's page (feature:trip-details), [onRateTrip] the review page (feature:reviews),
+ * [onAnswerChoice] the choice when the date has too few bookings (ML-M1).
  */
 internal class TicketCallbacks(
     val onBack: () -> Unit = {},
     val onDone: () -> Unit = {},
     val onViewTrip: (slug: String) -> Unit = {},
     val onRateTrip: (ref: String, title: String?) -> Unit = { _, _ -> },
+    val onAnswerChoice: (ref: String) -> Unit = {},
 )
 
 @Composable
@@ -379,13 +391,29 @@ private fun Ticket(
     pickup: TicketPickup = TicketPickup(),
     dateChange: TicketDateChange = TicketDateChange(),
     guides: TicketGuides = TicketGuides(),
+    choice: TicketChoice? = null,
 ) {
     val ticket = booking.ticketState
     val scroll = rememberScrollState()
     // The way back is pinned over the page (user, 2026-12-18): the header keeps the page's name beside the button's
     // place, and once the page moves, the bar's surface and the name ease in over the header scrolling under it.
     Box(modifier.fillMaxSize()) {
-        TicketPage(booking, ticket, boarding, onRetryBoarding, entry, actions, calendar, scroll, cancel, kept, pickup, dateChange, guides)
+        TicketPage(
+            booking,
+            ticket,
+            boarding,
+            onRetryBoarding,
+            entry,
+            actions,
+            calendar,
+            scroll,
+            cancel,
+            kept,
+            pickup,
+            dateChange,
+            guides,
+            choice,
+        )
         val raised by remember(scroll) { derivedStateOf { scroll.value > 0 } }
         SeeroTopBar(
             props = SeeroTopBar.Props(onBack = actions.onBack, title = stringResource(entry.title)),
@@ -409,6 +437,7 @@ private fun TicketPage(
     pickup: TicketPickup,
     dateChange: TicketDateChange,
     guides: TicketGuides,
+    choice: TicketChoice?,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         // The button itself is the pinned bar's, drawn over this place.
@@ -419,6 +448,8 @@ private fun TicketPage(
         ) {
             // MR-M1: just moved from here; said first, so the code under it is read as the new one.
             dateChange.movedTo?.let { MovedNotice(it) }
+            // ML-M1: the date may not run and an answer is awaited; nothing on the page matters more until it is given.
+            choice?.let { DateChoiceCard(it, booking.date, online = !kept.offline) }
             // First under the header: the thing the host scans, before anything else on the page.
             BoardingSection(ticket, boarding, onRetryBoarding)
             // MO-M1: the booking is the one kept on the phone; never passed off as live. MO-M3: offline, the banner says it.

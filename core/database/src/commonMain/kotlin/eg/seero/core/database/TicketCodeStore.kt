@@ -38,11 +38,13 @@ interface TicketCodeStore {
     ): Boolean
 
     /**
-     * The server said [ref]'s code is unchanged (304): current as of [checkedAt] (its clock), [skew] its clock minus the
-     * phone's. False when [epoch] is stale or no code is kept.
+     * The server said [ref]'s code with the tag [etag] is unchanged (304): current as of [checkedAt] (its clock), [skew] its
+     * clock minus the phone's. False when [epoch] is stale, or when no code or one with another tag is kept: it was replaced
+     * while the request was on its way, and the answer says nothing about the new one.
      */
     suspend fun confirmCode(
         ref: String,
+        etag: String?,
         checkedAt: Instant,
         skew: Duration,
         epoch: StoreEpoch,

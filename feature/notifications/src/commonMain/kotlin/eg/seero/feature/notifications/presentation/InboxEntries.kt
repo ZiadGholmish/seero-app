@@ -34,6 +34,18 @@ internal enum class AlertKind(
     /** MR-B1: a paid booking moved to another date of its trip (by its traveller or staff); its target is the booking. */
     BookingDateChanged("booking_date_changed"),
     Broadcast("broadcast"),
+
+    /** ML-B3: too few booked the date, so its traveller is asked to move or cancel, and reminded once. */
+    DateChoice("booking_date_choice"),
+    DateChoiceReminder("booking_date_choice_reminder"),
+
+    /** ML-B1, ML-B3: to a host, about one of their dates with too few bookings; the target is the date. */
+    HostDateBelowMinimum("host_date_below_minimum"),
+    HostDateKeptRunning("host_date_kept_running"),
+    HostDateChoiceSent("host_date_choice_sent"),
+    HostDateHandBookedLeft("host_date_hand_booked_left"),
+    HostDateRunAnyway("host_date_run_anyway"),
+    HostDateCalledOff("host_date_called_off"),
     Other(null),
     ;
 
@@ -54,6 +66,16 @@ internal sealed interface AlertTarget {
     /** The booking, by reference. */
     data class Booking(
         val ref: String,
+    ) : AlertTarget
+
+    /** The question of booking [ref]: move or cancel (ML-M1); once it is settled, that page says how. */
+    data class DateChoice(
+        val ref: String,
+    ) : AlertTarget
+
+    /** Host mode's page of one of the host's dates (ML-M1). */
+    data class HostDate(
+        val departureId: String,
     ) : AlertTarget
 
     /** My reviews (M3-M4, not built yet): the review's id. */
@@ -158,7 +180,12 @@ private fun NotificationDto.targetFor(kind: AlertKind): AlertTarget? =
     when (target.kind) {
         "trip_date" -> target.tripSlug?.let { AlertTarget.Trip(it, date = target.date, placeOpened = kind == AlertKind.SeatOpened) }
         "trip" -> AlertTarget.Trip(target.tripSlug ?: target.id)
-        "booking" -> AlertTarget.Booking(target.id)
+        "booking" ->
+            when (kind) {
+                AlertKind.DateChoice, AlertKind.DateChoiceReminder -> AlertTarget.DateChoice(target.id)
+                else -> AlertTarget.Booking(target.id)
+            }
+        "host_departure" -> AlertTarget.HostDate(target.id)
         "hold" -> null
         "review" -> AlertTarget.Review(target.id)
         else -> null

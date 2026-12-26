@@ -6,7 +6,9 @@ import eg.seero.core.common.locale.AppLanguage
 import eg.seero.deeplink.AppDeepLinkInbox
 import eg.seero.deeplink.DeepLinkDestinations
 import eg.seero.deeplink.DeepLinkParser
+import eg.seero.deeplink.PushPage
 import eg.seero.push.PUSH_ASSIGNMENT_ID
+import eg.seero.push.PUSH_DEPARTURE_ID
 import eg.seero.push.PUSH_LINK
 import eg.seero.push.PUSH_REF
 import eg.seero.push.PUSH_TYPE
@@ -73,6 +75,7 @@ class AndroidPushTest {
         AppDeepLinkInbox.takeHold()
         AppDeepLinkInbox.takeBooking()
         AppDeepLinkInbox.takeAssignment()
+        AppDeepLinkInbox.takePage()
     }
 
     @Test
@@ -157,6 +160,34 @@ class AndroidPushTest {
             ),
         )
         assertNull(AppDeepLinkInbox.pendingAssignment.value)
+    }
+
+    @Test
+    fun `a tapped date choice push opens the choice - not its web ticket link - ML-M1`() {
+        listOf("booking_date_choice", "booking_date_choice_reminder").forEach { type ->
+            val tap =
+                Intent(Intent.ACTION_MAIN)
+                    .putExtra(PUSH_TYPE, type)
+                    .putExtra(PUSH_LINK, "https://$HOST/b/BRL-7K4M2X9P")
+                    .putExtra(PUSH_REF, "BRL-7K4M2X9P")
+
+            assertTrue(AndroidPush.openFromExtras(tap))
+
+            assertEquals(PushPage.DateChoice("BRL-7K4M2X9P"), AppDeepLinkInbox.takePage(), type)
+            assertNull(AppDeepLinkInbox.pending.value, type)
+            assertNull(AppDeepLinkInbox.pendingBooking.value, type)
+        }
+    }
+
+    @Test
+    fun `a tapped push about a date opens the host's date or the guide's assignments - ML-M1`() {
+        val id = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e"
+        val expected = mapOf("host_date_choice_sent" to PushPage.HostDate(id), "crew_date_called_off" to PushPage.GuideAssignments)
+        expected.forEach { (type, page) ->
+            assertTrue(AndroidPush.openFromExtras(Intent().putExtra(PUSH_TYPE, type).putExtra(PUSH_DEPARTURE_ID, id)))
+            assertEquals(page, AppDeepLinkInbox.takePage(), type)
+        }
+        assertFalse(AndroidPush.openFromExtras(Intent().putExtra(PUSH_TYPE, "from_later").putExtra(PUSH_DEPARTURE_ID, id)))
     }
 
     private companion object {

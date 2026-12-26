@@ -6,6 +6,7 @@ import eg.seero.feature.notifications.data.NotificationFixtures.item
 import eg.seero.feature.notifications.model.NotificationTargetDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 /** Each type's page (handoff §3's table, and the decisions for the types added since). */
@@ -39,6 +40,20 @@ class InboxEntriesTest {
         assertNull(target("broadcast", "none", id = "b-1"))
         assertNull(target("booking_confirmed", "a_kind_from_later"))
         assertEquals(AlertKind.Other, AlertKind.of("a_type_from_later"))
+    }
+
+    @Test
+    fun `too few bookings - the traveller's items open the choice - a host's their date - ML-M1`() {
+        listOf("booking_date_choice", "booking_date_choice_reminder").forEach {
+            assertEquals(AlertTarget.DateChoice("BRL-7K4M2X9P"), target(it, "booking"), it)
+        }
+        val host = listOf("below_minimum", "kept_running", "choice_sent", "hand_booked_left", "run_anyway", "called_off")
+        host.map { "host_date_$it" }.forEach {
+            assertEquals(AlertTarget.HostDate("d-1"), target(it, "host_departure", id = "d-1"), it)
+            assertNotEquals(AlertKind.Other, AlertKind.of(it), it)
+        }
+        // A host's notice added later still names its date, so it still opens it.
+        assertEquals(AlertTarget.HostDate("d-1"), target("host_date_from_later", "host_departure", id = "d-1"))
     }
 
     @Test

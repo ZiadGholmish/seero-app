@@ -17,8 +17,10 @@ import eg.seero.core.network.auth.SessionState
 import eg.seero.core.network.decodeContract
 import eg.seero.core.network.decodeKept
 import eg.seero.feature.booking.model.AccountContactDto
+import eg.seero.feature.booking.model.AnswerDateChoiceRequest
 import eg.seero.feature.booking.model.BookingCancellationQuoteDto
 import eg.seero.feature.booking.model.BookingDateChangeOptionsDto
+import eg.seero.feature.booking.model.BookingDateChoiceDto
 import eg.seero.feature.booking.model.BookingDepartureDto
 import eg.seero.feature.booking.model.BookingDto
 import eg.seero.feature.booking.model.BookingGuideDto
@@ -103,6 +105,12 @@ internal interface BookingRepository {
     suspend fun savedTicket(ref: String): TicketCodeDto?
 
     /**
+     * The code kept for [ref] whatever its day, with when the server last confirmed it (ML-M1): what tells whether it is
+     * older than a move. Never to be shown from here ([savedTicket]); null when none is kept or nobody is signed in.
+     */
+    suspend fun keptCode(ref: String): KeptCode?
+
+    /**
      * The server's clock now as far as the phone knows (MO-M2): the phone's, corrected by the skew of the last answer
      * about [ref]'s code (kept with it, so it holds offline), else of the last answer this process had; the phone's own
      * when there is neither. What a code's window (`validFrom` ≤ now < `validUntil`) is judged by.
@@ -148,6 +156,19 @@ internal interface BookingRepository {
         date: LocalDate?,
     ): AppResult<BookingDto>
 
+    /** `getMyBookingDateChoice` (ML-M1): the choice [ref]'s traveller has when their date has too few bookings. */
+    suspend fun dateChoice(ref: String): AppResult<BookingDateChoiceDto>
+
+    /**
+     * `answerMyBookingDateChoice` (ML-M1): moves [ref] or cancels it. As [changeDate], the booking answered replaces the one
+     * kept on the phone and the code kept for it is forgotten: after a move it is the old date's, after a cancel nobody's.
+     * Sending the same [request] again is safe (the route has no idempotency key).
+     */
+    suspend fun answerDateChoice(
+        ref: String,
+        request: AnswerDateChoiceRequest,
+    ): AppResult<BookingDto>
+
     /** `listMyBookingGuides` (MGV-M1): who guided [ref]'s date, once it has ended. Nothing is kept on the phone. */
     suspend fun bookingGuides(ref: String): AppResult<List<BookingGuideDto>>
 
@@ -177,6 +198,12 @@ internal interface BookingRepository {
 internal data class KeptBooking(
     val booking: BookingDto,
     val updatedAt: Instant,
+)
+
+/** A boarding code as kept on the phone, and when the server last said it was good ([confirmedAt], the server's clock). */
+internal data class KeptCode(
+    val code: TicketCodeDto,
+    val confirmedAt: Instant,
 )
 
 /**
@@ -320,13 +347,15 @@ internal class DefaultBookingRepository(
                 }
                 is AppResult.Success -> result.data
             }
-        val skew = answer.serverTime?.let { it - clock.now() }
-        skew?.let { lastSkew = it }
+        answer.serverTime?.let { lastSkew = it - clock.now() }
+        // Without a `Date`, the server's clock as last known, not the phone's, which may be hours off.
+        val skew = answer.serverTime?.let { it - clock.now() } ?: kept?.skew ?: lastSkew ?: Duration.ZERO
+        val checkedAt = answer.serverTime ?: (clock.now() + skew)
         return when (answer) {
             is Conditional.NotModified -> {
                 // A 304 with nothing kept to stand for (gone meanwhile): ask again for the whole code.
                 if (kept == null) return readTicket(ref, epoch, kept = null)
-                epoch?.let { keep { tickets.confirmCode(ref, answer.serverTime ?: clock.now(), skew ?: kept.skew, it) } }
+                epoch?.let { keep { tickets.confirmCode(ref, kept.etag, checkedAt, skew, it) } }
                 AppResult.Success(kept.dto())
             }
             is Conditional.Fresh -> {
@@ -340,8 +369,8 @@ internal class DefaultBookingRepository(
                                 validFrom = code.validFrom,
                                 validUntil = code.validUntil,
                                 etag = answer.etag,
-                                checkedAt = answer.serverTime ?: clock.now(),
-                                skew = skew ?: Duration.ZERO,
+                                checkedAt = checkedAt,
+                                skew = skew,
                             ),
                             it,
                         )
@@ -362,6 +391,11 @@ internal class DefaultBookingRepository(
         val until = runCatchingParse { Instant.parse(stored.validUntil) } ?: return null
         // Over by the server's clock, whatever the phone's says: a code past its day boards nobody and is never shown.
         return if (until > clock.now() + stored.skew) stored.dto() else null
+    }
+
+    override suspend fun keptCode(ref: String): KeptCode? {
+        if (authSession.load() !is SessionState.SignedIn) return null
+        return read { tickets.code(ref) }?.let { KeptCode(it.dto(), it.checkedAt) }
     }
 
     override suspend fun ticketClock(ref: String): Instant {
@@ -434,10 +468,23 @@ internal class DefaultBookingRepository(
         ref: String,
         departureId: String,
         date: LocalDate?,
+    ): AppResult<BookingDto> = replacingTicket(ref) { api.changeDate(ref, ChangeBookingDateRequest(departureId, date)) }
+
+    override suspend fun dateChoice(ref: String): AppResult<BookingDateChoiceDto> = api.dateChoice(ref)
+
+    override suspend fun answerDateChoice(
+        ref: String,
+        request: AnswerDateChoiceRequest,
+    ): AppResult<BookingDto> = replacingTicket(ref) { api.answerDateChoice(ref, request) }
+
+    /** [send] answers the booking on another date, or cancelled: it replaces the kept one, and the kept code goes. */
+    private suspend fun replacingTicket(
+        ref: String,
+        send: suspend () -> AppResult<Conditional<JsonObject>>,
     ): AppResult<BookingDto> {
         val epoch = safely { store.epoch() }
         val answer =
-            when (val result = api.changeDate(ref, ChangeBookingDateRequest(departureId, date))) {
+            when (val result = send()) {
                 is AppResult.Failure -> return result
                 // A POST has no 304; anything but a body would break the contract.
                 is AppResult.Success -> result.data as? Conditional.Fresh ?: return AppResult.Failure(AppError.Serialization("no body"))

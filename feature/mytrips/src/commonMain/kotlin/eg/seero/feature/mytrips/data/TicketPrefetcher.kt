@@ -195,11 +195,12 @@ internal class TicketPrefetcher(
                 is AppResult.Success -> result.data
                 is AppResult.Failure -> return failed(ref, result.error)
             }
-        val skew = answer.serverTime?.let { it - clock.now() }
-        val checkedAt = answer.serverTime ?: clock.now()
+        // Without a `Date`, the server's clock as last known, not the phone's, which may be hours off.
+        val skew = answer.serverTime?.let { it - clock.now() } ?: kept?.skew ?: Duration.ZERO
+        val checkedAt = answer.serverTime ?: (clock.now() + skew)
         when (answer) {
             is Conditional.NotModified ->
-                kept?.let { safely { tickets.confirmCode(ref, checkedAt, skew ?: it.skew, epoch) } }
+                kept?.let { safely { tickets.confirmCode(ref, it.etag, checkedAt, skew, epoch) } }
             is Conditional.Fresh -> {
                 val code = answer.data
                 val stored =
@@ -210,7 +211,7 @@ internal class TicketPrefetcher(
                         validUntil = code.validUntil,
                         etag = answer.etag,
                         checkedAt = checkedAt,
-                        skew = skew ?: Duration.ZERO,
+                        skew = skew,
                     )
                 safely { tickets.saveCode(stored, epoch) }
             }

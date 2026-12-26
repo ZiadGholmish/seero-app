@@ -256,7 +256,7 @@ private fun ConfirmLine(
 }
 
 @Composable
-private fun sheetProblemText(problem: DateProblem?): String? =
+internal fun sheetProblemText(problem: DateProblem?): String? =
     when (problem) {
         DateProblem.Stale -> stringResource(Res.string.date_sheet_stale)
         DateProblem.Full -> stringResource(Res.string.date_sheet_full)
@@ -269,13 +269,16 @@ private fun sheetProblemText(problem: DateProblem?): String? =
     }
 
 @Composable
-private fun ProblemBox(text: String) {
+internal fun ProblemBox(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onErrorContainer,
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .clip(SeeroTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.errorContainer)

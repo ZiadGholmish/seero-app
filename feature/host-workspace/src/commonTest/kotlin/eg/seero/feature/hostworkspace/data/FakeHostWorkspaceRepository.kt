@@ -10,7 +10,9 @@ import eg.seero.feature.hostworkspace.model.BoardingDto
 import eg.seero.feature.hostworkspace.model.BroadcastReceiptDto
 import eg.seero.feature.hostworkspace.model.GroupLinkSendReceiptDto
 import eg.seero.feature.hostworkspace.model.HostBalanceNowDto
+import eg.seero.feature.hostworkspace.model.HostBookingsCountDto
 import eg.seero.feature.hostworkspace.model.HostBroadcastDto
+import eg.seero.feature.hostworkspace.model.HostChoiceAnswersDto
 import eg.seero.feature.hostworkspace.model.HostCommissionTermsDto
 import eg.seero.feature.hostworkspace.model.HostDepartureDto
 import eg.seero.feature.hostworkspace.model.HostDepartureStatus
@@ -19,6 +21,7 @@ import eg.seero.feature.hostworkspace.model.HostDepartureTripDto
 import eg.seero.feature.hostworkspace.model.HostEarningsFiguresDto
 import eg.seero.feature.hostworkspace.model.HostGroupLinkDto
 import eg.seero.feature.hostworkspace.model.HostLoginStateDto
+import eg.seero.feature.hostworkspace.model.HostLowBookingsDto
 import eg.seero.feature.hostworkspace.model.HostMeDto
 import eg.seero.feature.hostworkspace.model.HostMoneyDto
 import eg.seero.feature.hostworkspace.model.HostPayoutDepartureDto
@@ -306,6 +309,7 @@ internal fun sampleDeparture(
     broadcast: HostBroadcastDto? = null,
     seatsHeld: Int = 2,
     groupLink: HostGroupLinkDto? = null,
+    lowBookings: HostLowBookingsDto? = null,
 ) = HostDepartureDto(
     id = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",
     date = "2026-11-21",
@@ -319,6 +323,25 @@ internal fun sampleDeparture(
     bookings = bookings,
     broadcast = broadcast,
     groupLink = groupLink,
+    lowBookings = lowBookings,
+)
+
+/** ML-B2, ML-B3: a date with too few bookings; [asked] once its travellers were sent the choice. */
+internal fun sampleLowBookings(
+    state: String,
+    asked: Boolean = false,
+) = HostLowBookingsDto(
+    state = state,
+    seatsBooked = 9,
+    minimum = 12,
+    answerBy = "2026-11-20T20:00:00+02:00".takeIf { asked },
+    answers =
+        HostChoiceAnswersDto(
+            // Only the host's own bookings are left once nobody asked is still to answer.
+            waiting = if (state == "HAND_BOOKED_LEFT") HostBookingsCountDto(0, 0) else HostBookingsCountDto(bookings = 2, seats = 5),
+            moved = HostBookingsCountDto(bookings = 1, seats = 2),
+            cancelled = HostBookingsCountDto(bookings = 1, seats = 1),
+        ).takeIf { asked },
 )
 
 /** A saved group link (MW2-B1) as the server answers it: canonical, with how many bookings were sent it. */

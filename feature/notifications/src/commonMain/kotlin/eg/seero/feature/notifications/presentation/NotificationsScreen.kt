@@ -104,6 +104,8 @@ import kotlin.time.Instant
 internal data class AlertDestinations(
     val onOpenTrip: (slug: String, date: String?, placeOpened: Boolean) -> Unit,
     val onOpenBooking: (ref: String) -> Unit,
+    val onOpenDateChoice: (ref: String) -> Unit,
+    val onOpenHostDate: (departureId: String) -> Unit,
     /** My reviews; null until it exists (M3-M4): a review's item then only reads. */
     val onOpenReview: ((id: String) -> Unit)?,
 )
@@ -171,6 +173,8 @@ private fun AlertDestinations.open(target: AlertTarget?) {
     when (target) {
         is AlertTarget.Trip -> onOpenTrip(target.slug, target.date, target.placeOpened)
         is AlertTarget.Booking -> onOpenBooking(target.ref)
+        is AlertTarget.DateChoice -> onOpenDateChoice(target.ref)
+        is AlertTarget.HostDate -> onOpenHostDate(target.departureId)
         is AlertTarget.Review -> onOpenReview?.invoke(target.id)
         null -> Unit
     }

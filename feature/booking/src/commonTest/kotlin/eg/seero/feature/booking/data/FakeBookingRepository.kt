@@ -7,11 +7,13 @@ import eg.seero.core.database.StoredTicketCode
 import eg.seero.core.network.MoneyDto
 import eg.seero.core.network.auth.SessionState
 import eg.seero.feature.booking.model.AccountContactDto
+import eg.seero.feature.booking.model.AnswerDateChoiceRequest
 import eg.seero.feature.booking.model.AppliedPromoDto
 import eg.seero.feature.booking.model.BookingCalendarDto
 import eg.seero.feature.booking.model.BookingCancellationDto
 import eg.seero.feature.booking.model.BookingCancellationQuoteDto
 import eg.seero.feature.booking.model.BookingDateChangeOptionsDto
+import eg.seero.feature.booking.model.BookingDateChoiceDto
 import eg.seero.feature.booking.model.BookingDepartureDto
 import eg.seero.feature.booking.model.BookingDeparturePlaceDto
 import eg.seero.feature.booking.model.BookingDto
@@ -69,6 +71,9 @@ internal class FakeBookingRepository(
     var dateChangeOptions: suspend (ref: String) -> AppResult<BookingDateChangeOptionsDto> = { unset() },
     /** `changeMyBookingDate` (MR-M1): not served unless a test asks. */
     var changeDate: suspend (ref: String, departureId: String, date: LocalDate?) -> AppResult<BookingDto> = { _, _, _ -> unset() },
+    /** `getMyBookingDateChoice` and `answerMyBookingDateChoice` (ML-M1): not served unless a test asks. */
+    var dateChoice: suspend (ref: String) -> AppResult<BookingDateChoiceDto> = { unset() },
+    var answerDateChoice: suspend (ref: String, request: AnswerDateChoiceRequest) -> AppResult<BookingDto> = { _, _ -> unset() },
     /** The account's `getMe` (MP-M5): none by default, so "Your details" starts empty as before unless a test asks. */
     var accountContact: suspend () -> AccountContactDto? = { null },
     /** `listMyBookingGuides` (MGV-M1): not served unless a test asks, so no ticket offers "Report a guide". */
@@ -132,6 +137,11 @@ internal class FakeBookingRepository(
         return savedTicket.invoke(ref)
     }
 
+    /** When the server last confirmed the code [savedTicket] answers (ML-M1). */
+    var codeConfirmedAt: Instant = Instant.DISTANT_PAST
+
+    override suspend fun keptCode(ref: String): KeptCode? = savedTicket.invoke(ref)?.let { KeptCode(it, codeConfirmedAt) }
+
     override suspend fun forgetTicket(ref: String) {
         forgottenTickets += ref
         store?.forgetCode(ref)
@@ -183,6 +193,23 @@ internal class FakeBookingRepository(
     override suspend fun dateChangeOptions(ref: String): AppResult<BookingDateChangeOptionsDto> {
         dateOptionReads += ref
         return dateChangeOptions.invoke(ref)
+    }
+
+    /** Every choice read and every answer sent (ML-M1), in order. */
+    val choiceReads = mutableListOf<String>()
+    val choiceAnswers = mutableListOf<AnswerDateChoiceRequest>()
+
+    override suspend fun dateChoice(ref: String): AppResult<BookingDateChoiceDto> {
+        choiceReads += ref
+        return dateChoice.invoke(ref)
+    }
+
+    override suspend fun answerDateChoice(
+        ref: String,
+        request: AnswerDateChoiceRequest,
+    ): AppResult<BookingDto> {
+        choiceAnswers += request
+        return answerDateChoice.invoke(ref, request)
     }
 
     override suspend fun changeDate(

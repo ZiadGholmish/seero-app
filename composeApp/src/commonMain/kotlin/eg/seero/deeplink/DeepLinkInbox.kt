@@ -63,6 +63,30 @@ internal interface DeepLinkDestinations {
     fun openList()
 }
 
+/** What a tapped push about a date with too few bookings opens (ML-M1). */
+internal sealed interface PushPage {
+    /** The traveller's choice for booking [ref]: move or cancel. */
+    data class DateChoice(
+        val ref: String,
+    ) : PushPage
+
+    /** Host mode's page of the date [departureId]. */
+    data class HostDate(
+        val departureId: String,
+    ) : PushPage
+
+    /** Guide mode's Assignments. */
+    data object GuideAssignments : PushPage
+}
+
+private val PushPage.wellFormed: Boolean
+    get() =
+        when (this) {
+            is PushPage.DateChoice -> HoldRef.matches(ref)
+            is PushPage.HostDate -> PUSH_UUID.matches(departureId)
+            PushPage.GuideAssignments -> true
+        }
+
 /** Where a linked trip page goes on the back stack. */
 internal enum class TripLinkPlacement {
     /** Everything above the trip list is dropped: back from the linked trip is the list. */
@@ -125,6 +149,11 @@ internal class DeepLinkInbox {
      */
     val pendingAssignment: StateFlow<String?> = _pendingAssignment.asStateFlow()
 
+    private val _pendingPage = MutableStateFlow<PushPage?>(null)
+
+    /** The page of a tapped push about a date with too few bookings (ML-M1), until the Home tab's NavHost opens it ([takePage]). */
+    val pendingPage: StateFlow<PushPage?> = _pendingPage.asStateFlow()
+
     /** [placeOpened]: tapped on a `waitlist_seat_opened` push (M3-M5), rather than opened from a page or an email. */
     fun offer(
         url: String,
@@ -135,6 +164,7 @@ internal class DeepLinkInbox {
         _pendingHold.value = null
         _pendingBooking.value = null
         _pendingAssignment.value = null
+        _pendingPage.value = null
         _pending.value = url
     }
 
@@ -145,6 +175,7 @@ internal class DeepLinkInbox {
         placeOpenedFor = null
         _pendingBooking.value = null
         _pendingAssignment.value = null
+        _pendingPage.value = null
         _pendingHold.value = ref
     }
 
@@ -155,17 +186,36 @@ internal class DeepLinkInbox {
         placeOpenedFor = null
         _pendingHold.value = null
         _pendingAssignment.value = null
+        _pendingPage.value = null
         _pendingBooking.value = ref
     }
 
     /** A tap on a `guide_assignment` push (MG-M2). An [id] that is not a UUID's shape is ignored. */
     fun offerAssignment(id: String) {
-        if (!ASSIGNMENT_ID.matches(id)) return
+        if (!PUSH_UUID.matches(id)) return
         _pending.value = null
         placeOpenedFor = null
         _pendingHold.value = null
         _pendingBooking.value = null
+        _pendingPage.value = null
         _pendingAssignment.value = id
+    }
+
+    /** A tap on a push that opens [page] (ML-M1). One whose reference or id has not its shape is ignored, as for the others. */
+    fun offerPage(page: PushPage) {
+        if (!page.wellFormed) return
+        _pending.value = null
+        placeOpenedFor = null
+        _pendingHold.value = null
+        _pendingBooking.value = null
+        _pendingAssignment.value = null
+        _pendingPage.value = page
+    }
+
+    /** The pending page, exactly once (as [takeHold]). */
+    fun takePage(): PushPage? {
+        val page = _pendingPage.value ?: return null
+        return page.takeIf { _pendingPage.compareAndSet(page, null) }
     }
 
     /** The pending assignment, exactly once (as [takeHold]). */
@@ -235,8 +285,8 @@ internal class DeepLinkInbox {
  */
 private val HoldRef = Regex("^[A-Za-z0-9-]{1,64}$")
 
-/** A guide assignment's id (openapi `format: uuid`): anything else in a push is not passed on. */
-private val ASSIGNMENT_ID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+/** A guide assignment's or a date's id (openapi `format: uuid`): anything else in a push is not passed on. */
+private val PUSH_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 /**
  * The one inbox per process. The OS delivers links to the process (Activity intent, SwiftUI

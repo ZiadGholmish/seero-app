@@ -17,10 +17,12 @@ import com.google.firebase.messaging.FirebaseMessaging
 import eg.seero.feature.booking.di.HoldReminder
 import eg.seero.push.AppPushChannel
 import eg.seero.push.PUSH_ASSIGNMENT_ID
+import eg.seero.push.PUSH_DEPARTURE_ID
 import eg.seero.push.PUSH_LINK
 import eg.seero.push.PUSH_REF
 import eg.seero.push.PUSH_TYPE
 import eg.seero.push.assignmentToOpen
+import eg.seero.push.departureToOpen
 import eg.seero.push.openPush
 import eg.seero.push.refToOpen
 import kotlinx.coroutines.CoroutineScope
@@ -121,6 +123,8 @@ internal object AndroidPush {
                 openRef?.let { putExtra(PUSH_REF, it) }
                 // A guide's `guide_assignment` push (MG-M2) opens by its assignment id; any other keeps none.
                 assignmentToOpen(data[PUSH_TYPE], data[PUSH_ASSIGNMENT_ID])?.let { putExtra(PUSH_ASSIGNMENT_ID, it) }
+                // A host's or a guide's push about a date (ML-M1) opens by the date.
+                departureToOpen(data[PUSH_TYPE], data[PUSH_DEPARTURE_ID])?.let { putExtra(PUSH_DEPARTURE_ID, it) }
             } ?: return
         val tap =
             PendingIntent.getActivity(
@@ -156,8 +160,10 @@ internal object AndroidPush {
         val link = intent.getStringExtra(PUSH_LINK)
         // A guide's `guide_assignment` push (MG-M2) carries only its assignment id.
         val assignmentId = assignmentToOpen(type, intent.getStringExtra(PUSH_ASSIGNMENT_ID))
-        if (ref == null && link == null && assignmentId == null) return false
-        openPush(link, type, ref, assignmentId)
+        // A host's or a guide's push about a date (ML-M1) carries the date.
+        val departureId = departureToOpen(type, intent.getStringExtra(PUSH_DEPARTURE_ID))
+        if (listOfNotNull(ref, link, assignmentId, departureId).isEmpty()) return false
+        openPush(link, type, ref, assignmentId, departureId)
         return true
     }
 

@@ -99,7 +99,13 @@ class NotificationDeleteTest {
                     CompositionLocalProvider(LocalHapticFeedback provides feedback) {
                         NotificationsScreen(
                             onBack = {},
-                            destinations = AlertDestinations(onOpenTrip = { _, _, _ -> }, onOpenBooking = {}, onOpenReview = null),
+                            destinations =
+                                AlertDestinations(onOpenTrip = {
+                                    _,
+                                    _,
+                                    _,
+                                    ->
+                                }, onOpenBooking = {}, onOpenDateChoice = {}, onOpenHostDate = {}, onOpenReview = null),
                             viewModel = vm,
                         )
                     }

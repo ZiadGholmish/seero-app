@@ -128,11 +128,13 @@ internal interface BookingDao {
     suspend fun upsertCode(code: TicketCodeEntity)
 
     @Query(
-        "UPDATE ticket_code SET checkedAtMillis = :checkedAtMillis, skewMillis = :skewMillis WHERE owner = :owner AND ref = :ref",
+        "UPDATE ticket_code SET checkedAtMillis = :checkedAtMillis, skewMillis = :skewMillis " +
+            "WHERE owner = :owner AND ref = :ref AND etag IS :etag",
     )
     suspend fun touchCode(
         owner: String,
         ref: String,
+        etag: String?,
         checkedAtMillis: Long,
         skewMillis: Long,
     ): Int

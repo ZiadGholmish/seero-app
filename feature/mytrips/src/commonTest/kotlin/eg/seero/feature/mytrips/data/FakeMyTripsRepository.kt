@@ -7,12 +7,14 @@ import eg.seero.core.network.PageDto
 import eg.seero.core.network.auth.SessionState
 import eg.seero.feature.mytrips.model.MyBookingDto
 import eg.seero.feature.mytrips.model.MyBookingReviewDto
+import eg.seero.feature.mytrips.model.MyDateChoiceDto
 import eg.seero.feature.mytrips.model.MyDepartureDto
 import eg.seero.feature.mytrips.model.MyTripDto
 import eg.seero.feature.mytrips.model.MyWaitlistEntryDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 
 internal class FakeMyTripsRepository(
     session: SessionState = SessionState.SignedOut,
@@ -71,6 +73,11 @@ internal class FakeMyTripsRepository(
         return waitlist.invoke()
     }
 
+    /** ML-M1: stands still unless a test moves it. */
+    var now: () -> Instant = { Instant.parse("2026-10-14T12:00:00+03:00") }
+
+    override fun serverNow(): Instant = now()
+
     override fun cachedTitle(slug: String): String? = titles[slug]
 }
 
@@ -100,6 +107,10 @@ internal object MyTripsFixtures {
                 departure = MyDepartureDto(timeLocal = "07:30"),
             ),
         )
+
+    /** ML-M1: [upcoming] with its first booking asked to move or cancel. */
+    fun asked(answerBy: String) =
+        upcoming().mapIndexed { index, booking -> if (index == 0) booking.copy(dateChoice = MyDateChoiceDto(answerBy)) else booking }
 
     /**
      * Upcoming bookings with `method`, served since MV-B2 (MV-M4): one paid with test cash (a test booking), one with

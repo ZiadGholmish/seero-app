@@ -32,11 +32,12 @@ internal class MemoryTicketCodes : TicketCodeStore {
 
     override suspend fun confirmCode(
         ref: String,
+        etag: String?,
         checkedAt: Instant,
         skew: Duration,
         epoch: StoreEpoch,
     ): Boolean {
-        val kept = codes[ref] ?: return false
+        val kept = codes[ref]?.takeIf { it.etag == etag } ?: return false
         if (epoch.value != this.epoch) return false
         codes[ref] = kept.copy(checkedAt = checkedAt, skew = skew)
         confirmed += ref

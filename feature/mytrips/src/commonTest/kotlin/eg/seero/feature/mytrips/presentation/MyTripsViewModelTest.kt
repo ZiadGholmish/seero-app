@@ -20,12 +20,17 @@ import eg.seero.feature.mytrips.model.ReviewStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -487,6 +492,85 @@ class MyTripsViewModelTest {
 
             assertEquals(null, vm.uiState.value.keptSince)
             assertEquals(SectionLoad.Loading, vm.uiState.value.upcoming)
+        }
+
+    @Test
+    fun `an open question marks its booking until its time is over - others never - ML-M1`() =
+        runViewModelTest {
+            val asked = MyTripsFixtures.asked(answerBy = "2026-10-14T12:02:30+03:00")
+            val repository =
+                FakeMyTripsRepository(session = signedIn, bookings = { _, _ -> AppResult.Success(PageDto(items = asked, totalPages = 1)) })
+            repository.now = { Instant.parse("2026-10-14T12:00:00+03:00") + testScheduler.currentTime.milliseconds }
+            val vm = MyTripsViewModel(repository)
+            runCurrent()
+            assertEquals(setOf("BRL-7K4M2X9P"), vm.uiState.value.answerNeeded)
+
+            advanceTimeBy(2.minutes)
+            runCurrent()
+            assertEquals(setOf("BRL-7K4M2X9P"), vm.uiState.value.answerNeeded)
+
+            advanceTimeBy(30.seconds)
+            runCurrent()
+            assertTrue(
+                vm.uiState.value.answerNeeded
+                    .isEmpty(),
+            )
+            assertEquals(2, (vm.uiState.value.upcoming as SectionLoad.Loaded).items.size, "the booking itself stays")
+        }
+
+    /** The kept rows are judged by the phone's clock, set ahead here; the server's answer corrects it with the same rows. */
+    @Test
+    fun `a phone running fast does not hide an open question once the server answered - ML-M1`() =
+        runViewModelTest {
+            val asked = MyTripsFixtures.asked(answerBy = "2026-10-14T18:00:00+03:00")
+            var now = Instant.parse("2026-10-15T12:00:00+03:00")
+            val answer = CompletableDeferred<Unit>()
+            val repository =
+                FakeMyTripsRepository(
+                    session = signedIn,
+                    bookings = { _, _ ->
+                        answer.await()
+                        now = Instant.parse("2026-10-14T12:00:00+03:00")
+                        AppResult.Success(PageDto(items = asked, totalPages = 1))
+                    },
+                    kept = mutableMapOf(BookingList.Upcoming to KeptBookings(asked, KEPT_AT, 2)),
+                )
+            repository.now = { now }
+            val vm = MyTripsViewModel(repository)
+            runCurrent()
+            assertTrue(
+                vm.uiState.value.answerNeeded
+                    .isEmpty(),
+            )
+
+            answer.complete(Unit)
+            runCurrent()
+            assertEquals(setOf("BRL-7K4M2X9P"), vm.uiState.value.answerNeeded)
+        }
+
+    @Test
+    fun `no question - one long over - or a time that does not read marks nothing - ML-M1`() =
+        runViewModelTest {
+            listOf(
+                MyTripsFixtures.upcoming(),
+                MyTripsFixtures.asked("2026-10-13T12:00:00+03:00"),
+                MyTripsFixtures.asked("later"),
+            ).forEach { rows ->
+                val repository =
+                    FakeMyTripsRepository(session = signedIn, bookings = {
+                        _,
+                        _,
+                        ->
+                        AppResult.Success(PageDto(items = rows, totalPages = 1))
+                    })
+                val vm = MyTripsViewModel(repository)
+                advanceUntilIdle()
+                assertTrue(
+                    vm.uiState.value.answerNeeded
+                        .isEmpty(),
+                )
+                assertEquals(2, (vm.uiState.value.upcoming as SectionLoad.Loaded).items.size)
+            }
         }
 }
 

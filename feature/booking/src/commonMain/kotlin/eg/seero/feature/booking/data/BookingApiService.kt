@@ -7,8 +7,10 @@ import eg.seero.core.network.callApi
 import eg.seero.core.network.callApiConditional
 import eg.seero.core.network.ifNoneMatch
 import eg.seero.feature.booking.model.AccountContactDto
+import eg.seero.feature.booking.model.AnswerDateChoiceRequest
 import eg.seero.feature.booking.model.BookingCancellationQuoteDto
 import eg.seero.feature.booking.model.BookingDateChangeOptionsDto
+import eg.seero.feature.booking.model.BookingDateChoiceDto
 import eg.seero.feature.booking.model.BookingDepartureDto
 import eg.seero.feature.booking.model.BookingDto
 import eg.seero.feature.booking.model.BookingGuideDto
@@ -200,6 +202,24 @@ internal class BookingApiService(
     ): AppResult<Conditional<JsonObject>> =
         callApiConditional {
             client.post("me/bookings/$ref/change-date") { setBody(request) }
+        }
+
+    /** `getMyBookingDateChoice` (ML-B2): the choice when the booking's date has too few bookings; NOT_FOUND when never asked. */
+    suspend fun dateChoice(ref: String): AppResult<BookingDateChoiceDto> =
+        callApi {
+            client.get("me/bookings/${ref.encodeURLPathPart()}/date-choice")
+        }
+
+    /**
+     * `answerMyBookingDateChoice` (ML-B2): moves the booking or cancels it with everything back; answers the booking, kept
+     * whole for offline use as [changeDate]'s is. Idempotent without a key: the same body again changes nothing.
+     */
+    suspend fun answerDateChoice(
+        ref: String,
+        request: AnswerDateChoiceRequest,
+    ): AppResult<Conditional<JsonObject>> =
+        callApiConditional {
+            client.post("me/bookings/${ref.encodeURLPathPart()}/date-choice") { setBody(request) }
         }
 
     /**

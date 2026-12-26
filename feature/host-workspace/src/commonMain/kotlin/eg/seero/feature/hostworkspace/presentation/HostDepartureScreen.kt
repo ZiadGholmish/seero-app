@@ -118,6 +118,7 @@ import eg.seero.feature.hostworkspace.presentation.components.AVATAR_TONES
 import eg.seero.feature.hostworkspace.presentation.components.GroupLinkCard
 import eg.seero.feature.hostworkspace.presentation.components.GroupLinkCardActions
 import eg.seero.feature.hostworkspace.presentation.components.HostTopBar
+import eg.seero.feature.hostworkspace.presentation.components.LowBookingsCard
 import eg.seero.feature.hostworkspace.presentation.components.PickupHeader
 import eg.seero.feature.hostworkspace.presentation.components.SeatBar
 import eg.seero.feature.hostworkspace.presentation.components.StatTile
@@ -369,6 +370,10 @@ private fun Manifest(
                 SeatBar(booked = departure.seatsBooked, held = departure.seatsHeld, capacity = departure.capacity, description = legend)
                 Text(legend, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
+        }
+        // ML-M1: too few bookings, what was decided and what the travellers answered.
+        departure.lowBookings?.let { low ->
+            item(key = KEY_LOW_BOOKINGS, contentType = KEY_LOW_BOOKINGS) { LowBookingsCard(low, state.answersUntil) }
         }
         // MW2-M1: the date's WhatsApp group, above who is on the bus (a closed date without a link has nothing to show).
         if (departure.status == HostDepartureStatus.OPEN || departure.groupLink != null) {
@@ -671,11 +676,14 @@ private fun BottomActions(
                 leadingIcon = SeeroIcons.QrCodeScanner,
                 modifier = Modifier.weight(1f).testTag(SCAN_OPEN_TAG),
             )
-            HostOutlinedButton(
-                stringResource(Res.string.host_manual_open),
-                actions.onManual,
-                Modifier.weight(1f).testTag(MANUAL_OPEN_TAG),
-            )
+            // ML-M1: a date whose travellers were asked takes no more bookings, the host's own included.
+            if (departure.lowBookings?.selling != false) {
+                HostOutlinedButton(
+                    stringResource(Res.string.host_manual_open),
+                    actions.onManual,
+                    Modifier.weight(1f).testTag(MANUAL_OPEN_TAG),
+                )
+            }
         }
     }
 }
@@ -808,6 +816,7 @@ private const val KEY_NOTICE = "notice"
 private const val KEY_STATS = "stats"
 private const val KEY_MONEY = "money"
 private const val KEY_SEATS = "seats"
+private const val KEY_LOW_BOOKINGS = "low_bookings"
 private const val KEY_LIST_HEADER = "list_header"
 private const val KEY_GROUP = "group_link"
 private const val KEY_GUIDES = "guides"

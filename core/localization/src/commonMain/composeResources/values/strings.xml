@@ -373,6 +373,8 @@
     <string name="cancel_sheet_body">Your seats go back on sale and your boarding code stops working. This can’t be undone.</string>
     <string name="cancel_sheet_refund">You get back</string>
     <string name="cancel_sheet_refund_how">Once it’s cancelled, this page shows when to expect your money.</string>
+    <string name="cancel_sheet_asked_body">Your boarding code stops working. This can’t be undone.</string>
+    <string name="cancel_sheet_asked_refund_how">Once it’s cancelled, your booking shows how your refund is going.</string>
     <string name="cancel_sheet_confirm">Cancel booking</string>
     <string name="cancel_sheet_keep">Keep booking</string>
     <string name="cancel_sheet_unclear">We couldn’t tell whether it was cancelled. Try again: it won’t be cancelled twice.</string>
@@ -849,6 +851,28 @@
     <string name="host_not_available_body">This isn’t one of your dates, or it no longer exists.</string>
     <string name="host_closed_cancelled">This date was called off: no messages or new bookings.</string>
     <string name="host_closed_completed">This trip has run: no messages or new bookings.</string>
+    <!-- ML-M1: a date with too few bookings, in host mode. Counts only. -->
+    <string name="host_low_below">Few bookings so far</string>
+    <string name="host_low_below_body">The date is below its minimum. It’s not cancelled. If you have a question, contact us.</string>
+    <string name="host_low_running">The trip is running</string>
+    <string name="host_low_running_body">Seero decided to run it with the bookings it has.</string>
+    <string name="host_low_sent">We asked the travellers</string>
+    <string name="host_low_sent_body">There are too few bookings, so we asked the travellers who booked in the app to move to another date or cancel. If you added anyone yourself, we did not ask them: please tell them.</string>
+    <string name="host_low_hand">Only your own bookings are left</string>
+    <string name="host_low_hand_body">Seero decides whether the date runs for them and will tell you. If you hear nothing, please contact us.</string>
+    <!-- 1: booked seats, 2: the minimum. -->
+    <string name="host_low_counts">Booked seats: %1$d · Minimum: %2$d</string>
+    <!-- 1: a day and time, Cairo. -->
+    <string name="host_low_answers_until">They can answer until %1$s, Cairo time.</string>
+    <string name="host_low_answers_over">Their time to answer is over.</string>
+    <string name="host_low_waiting">No answer yet</string>
+    <string name="host_low_moved">Moved to another date</string>
+    <string name="host_low_cancelled">Cancelled</string>
+    <string name="host_low_no_more">This date takes no more bookings.</string>
+    <plurals name="host_low_bookings_count">
+        <item quantity="one">%1$d booking</item>
+        <item quantity="other">%1$d bookings</item>
+    </plurals>
     <string name="host_dismiss">Dismiss</string>
     <string name="host_cancel">Cancel</string>
     <string name="host_edit">Edit</string>
@@ -1305,6 +1329,30 @@
     <string name="date_sheet_unavailable">That date is no longer open for booking. Pick another one.</string>
     <string name="date_sheet_not_moved">Your booking didn’t move: it’s still on its date. You can try again.</string>
     <string name="ticket_moved_to">Moved to %1$s. This is your new ticket; the old one no longer works.</string>
+    <!-- ML-M1: the choice when a date has too few bookings to run. -->
+    <string name="date_choice_title">Move or cancel</string>
+    <string name="date_choice_why">Not enough people booked %1$s for the trip to run.</string>
+    <string name="date_choice_answer_by">Answer by %1$s, Cairo time. After that you can’t choose here any more.</string>
+    <string name="date_choice_move_title">Move to another date</string>
+    <string name="date_choice_move_body">Same trip, same price, nothing to pay. It doesn’t use up any of your date changes.</string>
+    <string name="date_choice_cancel_title">Cancel and get everything back</string>
+    <string name="date_choice_not_cancelled">Your booking wasn’t cancelled. You can try again.</string>
+    <string name="date_choice_already_answered">This was already answered, so nothing changed now. Here’s what was chosen.</string>
+    <string name="date_choice_moved">Your booking moved to %1$s</string>
+    <string name="date_choice_moved_by_staff">Our team moved your booking to %1$s</string>
+    <string name="date_choice_moved_no_date">Your booking moved to another date</string>
+    <string name="date_choice_moved_body">You have a new ticket and a new QR code. The old code no longer works.</string>
+    <string name="date_choice_cancelled">Your booking was cancelled</string>
+    <string name="date_choice_closed">The time to answer is over</string>
+    <string name="date_choice_closed_cancelled">Your booking was cancelled and you get your money back.</string>
+    <string name="date_choice_closed_body">You can’t choose here any more. Open your booking to see where it stands.</string>
+    <string name="date_choice_unknown">Open your booking to see where it stands</string>
+    <string name="date_choice_open_booking">Open my booking</string>
+    <string name="date_choice_sign_in">Sign in</string>
+    <string name="date_choice_card_title">We need your answer</string>
+    <string name="date_choice_card_until">Answer by %1$s, Cairo time.</string>
+    <string name="date_choice_card_action">Pick another date or cancel</string>
+    <string name="mytrips_answer_needed">Answer needed</string>
     <string name="scan_moved_to">This booking moved to %1$s. Ask the traveller to open their latest ticket in the app, or type the reference on that day.</string>
     <!-- MPC-M1: promo codes at checkout and on the ticket. -->
     <string name="promo_have_code">Have a promo code?</string>

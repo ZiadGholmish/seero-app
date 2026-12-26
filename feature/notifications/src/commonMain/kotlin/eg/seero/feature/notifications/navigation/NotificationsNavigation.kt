@@ -20,19 +20,24 @@ data object NotificationsRoute
  * The notifications page (M3-M6): the account's inbox, or this install's guest inbox while signed out. [onBack] is its
  * top bar's Back (system Back and the edge swipe pop it too). A tap on an item reads it and opens its page, in this
  * tab's stack: [onOpenTrip] the trip page (on `date` with it picked when the item names one; `placeOpened` for "a place
- * opened", which the page checks is still true), [onOpenBooking] the booking by reference, [onOpenReview] My reviews
+ * opened", which the page checks is still true), [onOpenBooking] the booking by reference, [onOpenDateChoice] that booking's
+ * question (ML-M1), [onOpenHostDate] host mode's page of a date, [onOpenReview] My reviews
  * (null until that page exists: the item then only reads).
  */
 fun NavGraphBuilder.notificationsScreen(
     onBack: () -> Unit,
     onOpenTrip: (slug: String, date: String?, placeOpened: Boolean) -> Unit,
     onOpenBooking: (ref: String) -> Unit,
+    onOpenDateChoice: (ref: String) -> Unit,
+    onOpenHostDate: (departureId: String) -> Unit,
     onOpenReview: ((id: String) -> Unit)? = null,
 ) {
     composable<NotificationsRoute> {
         SeeroDestination(this) {
             val destinations =
-                remember(onOpenTrip, onOpenBooking, onOpenReview) { AlertDestinations(onOpenTrip, onOpenBooking, onOpenReview) }
+                remember(onOpenTrip, onOpenBooking, onOpenDateChoice, onOpenHostDate, onOpenReview) {
+                    AlertDestinations(onOpenTrip, onOpenBooking, onOpenDateChoice, onOpenHostDate, onOpenReview)
+                }
             NotificationsScreen(onBack = onBack, destinations = destinations)
         }
     }

@@ -182,6 +182,19 @@ object ApiErrorReasons {
     const val NOT_SAME_TRIP = "NOT_SAME_TRIP"
 
     /*
+     * CONFLICT (since ML-B2, `answerMyBookingDateChoice`): nothing changed. Read the choice again after any of them.
+     */
+
+    /** The booking was not asked about that date (or no longer is). */
+    const val LOW_BOOKINGS_NO_CHOICE = "LOW_BOOKINGS_NO_CHOICE"
+
+    /** Another answer was given first, by the traveller (another phone) or by staff for them. */
+    const val LOW_BOOKINGS_ALREADY_ANSWERED = "LOW_BOOKINGS_ALREADY_ANSWERED"
+
+    /** The time to answer (`answerBy`) is over. */
+    const val LOW_BOOKINGS_ANSWER_CLOSED = "LOW_BOOKINGS_ANSWER_CLOSED"
+
+    /*
      * CONFLICT (since MPC-B1, `placeHold`, `startPayment`): the promo code does not price this booking, the same values
      * as `PromoPreview.refusal`. Show the reason under the code; book without it or try another. Nothing was charged,
      * and on `placeHold` no seat was claimed.

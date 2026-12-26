@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import eg.seero.core.localization.generated.resources.booking_method_test_cash
 import eg.seero.core.localization.generated.resources.booking_method_vf
 import eg.seero.core.localization.generated.resources.booking_paid_with
 import eg.seero.core.localization.generated.resources.format_pair
+import eg.seero.core.localization.generated.resources.mytrips_answer_needed
 import eg.seero.core.localization.generated.resources.mytrips_date_closed
 import eg.seero.core.localization.generated.resources.mytrips_party_count
 import eg.seero.core.localization.generated.resources.mytrips_place_opened
@@ -87,6 +89,8 @@ internal fun BookingRow(
     onRateTrip: () -> Unit = {},
     /** False offline (MO-M3): a review needs the server, so "Rate your trip" is disabled and says why. */
     rateEnabled: Boolean = true,
+    /** ML-M1: the traveller is asked to move or cancel; the booking's details, a tap away, lead to the question. */
+    answerNeeded: Boolean = false,
 ) {
     val status = BookingStatus.of(booking.status)
     val (label, tone) = status.badge()
@@ -111,6 +115,7 @@ internal fun BookingRow(
         review = booking.review?.let { ReviewStatus.of(it.status).badge() },
         onRateTrip = if (booking.rateable) onRateTrip else null,
         rateEnabled = rateEnabled,
+        answerNeeded = answerNeeded,
     )
 }
 
@@ -169,6 +174,7 @@ private fun TripRow(
     paidWith: String? = null,
     testBadge: Boolean = false,
     rateEnabled: Boolean = true,
+    answerNeeded: Boolean = false,
 ) {
     val x = SeeroTheme.colors
     val shape = SeeroTheme.shapes.extraLarge
@@ -207,17 +213,16 @@ private fun TripRow(
                     modifier = Modifier.testTag(PAID_WITH_TAG),
                 )
             }
-            if (badge != null || review != null || testBadge) {
-                Row(horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
-                    badge?.let { SeeroBadge(props = it) }
-                    if (testBadge) {
-                        SeeroBadge(
-                            props = SeeroBadge.Props(stringResource(Res.string.booking_method_test_badge), SeeroBadge.Tone.Quaternary),
-                        )
-                    }
-                    review?.let { (text, tone) -> SeeroBadge(props = SeeroBadge.Props(stringResource(text), tone)) }
-                }
-            }
+            val needed = SeeroBadge.Props(stringResource(Res.string.mytrips_answer_needed), SeeroBadge.Tone.Secondary)
+            val test = SeeroBadge.Props(stringResource(Res.string.booking_method_test_badge), SeeroBadge.Tone.Quaternary)
+            Badges(
+                listOfNotNull(
+                    needed.takeIf { answerNeeded },
+                    badge,
+                    test.takeIf { testBadge },
+                    review?.let { (text, tone) -> SeeroBadge.Props(stringResource(text), tone) },
+                ),
+            )
             // Its own target inside the row: the row opens the booking (MV-M6; a waiting-list entry its trip), this the review page. A way in, not the
             // screen's one step forward (a list may offer it many times), so primary, never coral.
             onRateTrip?.let {
@@ -235,6 +240,18 @@ private fun TripRow(
                 if (!rateEnabled) SeeroNeedsConnection()
             }
         }
+    }
+}
+
+/** Wraps: "Answer needed" beside the status is wider than a row at large text. Nothing at all without a badge. */
+@Composable
+private fun Badges(badges: List<SeeroBadge.Props>) {
+    if (badges.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs),
+    ) {
+        badges.forEach { SeeroBadge(props = it) }
     }
 }
 

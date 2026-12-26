@@ -214,6 +214,8 @@ internal data class HostDepartureUiState(
     val groupLink: GroupLinkUi = GroupLinkUi(),
     /** Host mode's sign-in ended (a 401 nothing could cure, a sign-out elsewhere): the screen goes back. */
     val signedOut: Boolean = false,
+    /** ML-M1: until when the date's asked travellers may answer, while that is ahead; null once it is over. */
+    val answersUntil: Instant? = null,
 ) {
     val departure: HostDepartureDto? get() = (load as? ManifestLoad.Loaded)?.departure
     val open: Boolean get() = departure?.status == HostDepartureStatus.OPEN
@@ -490,7 +492,16 @@ internal class HostDepartureViewModel(
         // MK-M1: an open manual form follows the manifest's pickups as they are now (review #1), so a pickup taken off
         // the trip, leaving one, never leaves the form asking for a pick it no longer shows.
         _uiState.update {
-            it.copy(load = ManifestLoad.Loaded(departure), refreshing = false, manual = it.manual?.forPickups(departure))
+            it.copy(
+                load = ManifestLoad.Loaded(departure),
+                refreshing = false,
+                manual = it.manual?.forPickups(departure),
+                answersUntil =
+                    departure.lowBookings
+                        ?.answerBy
+                        ?.let(::parseInstant)
+                        ?.takeIf { until -> until > clock.now() },
+            )
         }
         lockBroadcastUntil(departure.broadcast?.nextAllowedAt?.let(::parseInstant))
     }

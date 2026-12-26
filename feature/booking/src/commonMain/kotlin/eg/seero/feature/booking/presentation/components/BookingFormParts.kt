@@ -158,7 +158,7 @@ private fun DateRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = content,
                 textDecoration = if (availability == DateAvailability.Cancelled) TextDecoration.LineThrough else null,
-                maxLines = 1,
+                // Wraps with large text (ML-M1): cut to one line, "Sat 17 Oct" and "Sat 31 Oct" both read "Sat".
             )
             // A multi-day trip (M4-B0b) adds the day it is back, so "05:00 → 22:00" is not read as one day.
             val back = departure.laterReturnDate?.let { stringResource(Res.string.departure_back_on, SeeroFormat.date(it)) }

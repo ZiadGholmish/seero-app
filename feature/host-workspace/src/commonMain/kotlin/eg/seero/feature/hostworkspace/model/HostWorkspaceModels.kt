@@ -101,6 +101,8 @@ internal data class HostDepartureSummaryDto(
     val seatsBooked: Int,
     val seatsHeld: Int,
     val capacity: Int,
+    /** Since ML-B2: the date has too few bookings, or its travellers were asked; null on every other date. */
+    val lowBookings: HostLowBookingsDto? = null,
 )
 
 /** openapi `HostDeparture` (`getHostDeparture`, and the answer to a manual booking or mark-paid): the manifest. */
@@ -137,7 +139,69 @@ internal data class HostDepartureDto(
      * Null from an older server: the app then judges by the day (HostGuideRules).
      */
     val ended: Boolean? = null,
+    /** Since ML-B2: the date has too few bookings, or its travellers were asked; null on every other date. */
+    val lowBookings: HostLowBookingsDto? = null,
 )
+
+/**
+ * openapi `HostLowBookings` (ML-B2): a date with too few bookings, in counts only. [state] stays a string: the contract
+ * adds values and says to read an unknown one as [HostLowBookingsState.ChoiceSent].
+ */
+@Serializable
+internal data class HostLowBookingsDto(
+    val state: String,
+    val seatsBooked: Int,
+    val minimum: Int,
+    /** Once the travellers were asked: until when they may, or could, answer. */
+    val answerBy: String? = null,
+    /** Once the travellers were asked. */
+    val answers: HostChoiceAnswersDto? = null,
+) {
+    /**
+     * Whether the date still sells seats. Asked travellers end that for good, also when staff then run the date for those
+     * left, which [answers] tells ([HostLowBookingsState.KeptRunning] alone does not).
+     */
+    val selling: Boolean
+        get() =
+            when (HostLowBookingsState.of(state)) {
+                HostLowBookingsState.BelowMinimum -> true
+                HostLowBookingsState.KeptRunning -> answers == null
+                HostLowBookingsState.ChoiceSent, HostLowBookingsState.HandBookedLeft -> false
+            }
+}
+
+/** openapi `HostChoiceAnswers`: the travellers who booked in the app, by answer. */
+@Serializable
+internal data class HostChoiceAnswersDto(
+    val waiting: HostBookingsCountDto,
+    val moved: HostBookingsCountDto,
+    val cancelled: HostBookingsCountDto,
+)
+
+/** openapi `LowBookingsCount`. */
+@Serializable
+internal data class HostBookingsCountDto(
+    val bookings: Int,
+    val seats: Int,
+)
+
+internal enum class HostLowBookingsState {
+    BelowMinimum,
+    KeptRunning,
+    ChoiceSent,
+    HandBookedLeft,
+    ;
+
+    companion object {
+        fun of(wire: String): HostLowBookingsState =
+            when (wire) {
+                "BELOW_MINIMUM" -> BelowMinimum
+                "KEPT_RUNNING" -> KeptRunning
+                "HAND_BOOKED_LEFT" -> HandBookedLeft
+                else -> ChoiceSent
+            }
+    }
+}
 
 /** openapi `HostDeparturePickup` (MK-B1): one pickup point of the date and who boards there. */
 @Serializable

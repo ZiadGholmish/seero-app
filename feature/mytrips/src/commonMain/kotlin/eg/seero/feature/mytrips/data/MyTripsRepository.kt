@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** The two bookings lists of `listMyBookings`. */
@@ -81,6 +82,12 @@ internal interface MyTripsRepository {
     /** Signed out: the waiting-list joins this device made (until sign-in attaches them to the account). */
     val deviceJoins: Flow<List<JoinedWaitlist>>
 
+    /**
+     * Now by the server's clock as its last bookings answer told it (ML-M1), so a phone set wrong neither hides a
+     * question still open nor keeps one that is over. The phone's own clock until an answer has come.
+     */
+    fun serverNow(): Instant
+
     /** The trip's title if a list on this device has shown its card; the joins store none. */
     fun cachedTitle(slug: String): String?
 }
@@ -102,6 +109,11 @@ internal class DefaultMyTripsRepository(
 
     override var upcomingUnchanged: Boolean = false
         private set
+
+    /** How far the server's clock is ahead of the phone's. */
+    private var serverAhead = Duration.ZERO
+
+    override fun serverNow(): Instant = clock.now() + serverAhead
 
     override suspend fun loadSession() {
         authSession.load()
@@ -134,6 +146,7 @@ internal class DefaultMyTripsRepository(
                 }
                 is AppResult.Success -> result.data
             }
+        answer.serverTime?.let { serverAhead = it - clock.now() }
         if (list == BookingList.Upcoming && page == FIRST_PAGE) upcomingUnchanged = answer is Conditional.NotModified
         return when (answer) {
             is Conditional.NotModified -> {
