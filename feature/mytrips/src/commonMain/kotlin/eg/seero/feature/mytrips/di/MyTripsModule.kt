@@ -30,7 +30,15 @@ val myTripsModule =
             DefaultMyTripsRepository(get(), get(), get(), get(), store = get())
         }
         // The codes fetched ahead (MO-M2) run on a scope of their own, so leaving the tab does not stop a pass half-way.
-        single { TicketPrefetcher(get(), get(), tickets = get(), scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+        single {
+            TicketPrefetcher(
+                get(),
+                get(),
+                tickets = get(),
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                serverAhead = get<MyTripsRepository>()::serverAhead,
+            )
+        }
         // Started by :composeApp at launch: the week's codes before My trips is ever opened.
         // Also on every sign-in and reconnect (MO-M3), with the booked trips' covers loaded onto the disk.
         single {

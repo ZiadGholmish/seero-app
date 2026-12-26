@@ -29,6 +29,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -88,6 +90,9 @@ internal interface MyTripsRepository {
      */
     fun serverNow(): Instant
 
+    /** How far the server's clock is ahead of the phone's; null until an answer has told. */
+    val serverAhead: Duration?
+
     /** The trip's title if a list on this device has shown its card; the joins store none. */
     fun cachedTitle(slug: String): String?
 }
@@ -110,10 +115,10 @@ internal class DefaultMyTripsRepository(
     override var upcomingUnchanged: Boolean = false
         private set
 
-    /** How far the server's clock is ahead of the phone's. */
-    private var serverAhead = Duration.ZERO
+    override var serverAhead: Duration? = null
+        private set
 
-    override fun serverNow(): Instant = clock.now() + serverAhead
+    override fun serverNow(): Instant = clock.now() + (serverAhead ?: Duration.ZERO)
 
     override suspend fun loadSession() {
         authSession.load()
@@ -146,13 +151,13 @@ internal class DefaultMyTripsRepository(
                 }
                 is AppResult.Success -> result.data
             }
-        answer.serverTime?.let { serverAhead = it - clock.now() }
+        val at = answeredAt(answer, kept)
         if (list == BookingList.Upcoming && page == FIRST_PAGE) upcomingUnchanged = answer is Conditional.NotModified
         return when (answer) {
             is Conditional.NotModified -> {
                 // Without every row the 304 stands for (one no longer decodes), ask again for the whole page.
                 val rows = kept?.decodedWhole() ?: return fetch(list, page, size, epoch, kept = null)
-                epoch?.let { safely { store.confirmList(list.wire, answer.serverTime ?: clock.now(), it) } }
+                epoch?.let { safely { store.confirmList(list.wire, at, it) } }
                 AppResult.Success(PageDto(rows, page = page, size = size, totalItems = kept.totalItems, totalPages = kept.pages))
             }
             is Conditional.Fresh -> {
@@ -161,7 +166,7 @@ internal class DefaultMyTripsRepository(
                         is AppResult.Failure -> return read
                         is AppResult.Success -> read.data
                     }
-                epoch?.let { keepRead(list, page, answer, it) }
+                epoch?.let { keepRead(list, page, answer, at, it) }
                 AppResult.Success(
                     PageDto(decoded, answer.data.page, answer.data.size, answer.data.totalItems, answer.data.totalPages),
                 )
@@ -170,11 +175,32 @@ internal class DefaultMyTripsRepository(
     }
 
     /**
+     * When the server gave [answer], by its clock, which this tells [serverAhead] too. Without a `Date`, a whole answer still
+     * has the time in its bookings, and a 304 is dated by the clock as last known, or no later than [kept] was. Never by the
+     * phone's own, which may be hours off: this time decides whether the list or a booking's details are believed (ML-M3).
+     */
+    private fun answeredAt(
+        answer: Conditional<PageDto<JsonObject>>,
+        kept: StoredList?,
+    ): Instant {
+        val told = answer.serverTime ?: (answer as? Conditional.Fresh)?.data?.items?.firstNotNullOfOrNull(::serverNowOf)
+        if (told != null) serverAhead = told - clock.now()
+        return told ?: kept?.fetchedAt?.takeIf { serverAhead == null } ?: serverNow()
+    }
+
+    /**
      * Upcoming is read whole (several pages for a long list): its pages wait here until the last one is in, then are kept
      * together. A read failing half-way keeps nothing, so the phone still has the last complete list rather than its
      * first page alone (MO-M1 review #4). Past is paged on screen: each page is kept as it comes.
      */
-    private val upcomingRead = mutableListOf<Pair<Int, Conditional.Fresh<PageDto<JsonObject>>>>()
+    private val upcomingRead = mutableListOf<ReadPage>()
+
+    /** A page as the server answered it at [at], by its clock. */
+    private class ReadPage(
+        val page: Int,
+        val answer: Conditional.Fresh<PageDto<JsonObject>>,
+        val at: Instant,
+    )
 
     /** The epoch read before Upcoming's first page: a sign-out during a later page refuses the whole read. */
     private var upcomingEpoch: StoreEpoch? = null
@@ -186,19 +212,20 @@ internal class DefaultMyTripsRepository(
         list: BookingList,
         page: Int,
         answer: Conditional.Fresh<PageDto<JsonObject>>,
+        at: Instant,
         epoch: StoreEpoch,
     ) {
-        if (list != BookingList.Upcoming) return keep(list, listOf(page to answer), epoch)
+        if (list != BookingList.Upcoming) return keep(list, listOf(ReadPage(page, answer, at)), epoch)
         val read =
             upcomingLock.withLock {
                 if (page == FIRST_PAGE) {
                     upcomingRead.clear()
                     upcomingEpoch = epoch
-                } else if (upcomingRead.lastOrNull()?.first != page - 1) {
+                } else if (upcomingRead.lastOrNull()?.page != page - 1) {
                     // Not the page after the last one held (a read started over elsewhere): nothing whole to keep from this one.
                     return
                 }
-                upcomingRead += page to answer
+                upcomingRead += ReadPage(page, answer, at)
                 // The last page, or the last one allBookings reads (its cap): the list as the screen shows it is complete.
                 val pages = minOf(answer.data.totalPages, WHOLE_LIST_MAX_PAGES)
                 val last = answer.data.items.isEmpty() || page + 1 >= pages
@@ -213,19 +240,20 @@ internal class DefaultMyTripsRepository(
 
     private suspend fun keep(
         list: BookingList,
-        pages: List<Pair<Int, Conditional.Fresh<PageDto<JsonObject>>>>,
+        pages: List<ReadPage>,
         epoch: StoreEpoch,
     ) {
         safely {
             store.saveListPages(
                 list = list.wire,
                 pages =
-                    pages.map { (page, answer) ->
+                    pages.map { read ->
+                        val answer = read.answer
                         ListPage(
-                            page = page,
+                            page = read.page,
                             rows = answer.data.items.mapNotNull(::storedBookingOf),
                             etag = answer.etag,
-                            fetchedAt = answer.serverTime ?: clock.now(),
+                            fetchedAt = read.at,
                             totalItems = answer.data.totalItems,
                             pages = answer.data.totalPages,
                             language = answer.language,
@@ -233,8 +261,10 @@ internal class DefaultMyTripsRepository(
                     },
                 trips =
                     pages
-                        .flatMap { (_, answer) -> answer.data.items.mapNotNull { tripSnapshotOf(it, answer.language) } }
-                        .distinctBy { it.slug },
+                        .flatMap { read ->
+                            read.answer.data.items
+                                .mapNotNull { tripSnapshotOf(it, read.answer.language) }
+                        }.distinctBy { it.slug },
                 epoch = epoch,
             )
         }
@@ -266,6 +296,13 @@ internal class DefaultMyTripsRepository(
             throw cancelled
         } catch (failed: Exception) {
             Logger.withTag(LOG_TAG).w(failed) { "The bookings kept on the phone could not be read or written" }
+            null
+        }
+
+    private fun serverNowOf(booking: JsonObject): Instant? =
+        try {
+            (booking["serverNow"] as? JsonPrimitive)?.contentOrNull?.let(Instant::parse)
+        } catch (_: IllegalArgumentException) {
             null
         }
 

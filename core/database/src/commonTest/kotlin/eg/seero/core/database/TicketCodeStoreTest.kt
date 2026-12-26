@@ -1,5 +1,6 @@
 package eg.seero.core.database
 
+import eg.seero.core.database.room.OWNER_ACCOUNT
 import eg.seero.core.database.room.SeeroDatabase
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -199,6 +200,164 @@ class TicketCodeStoreTest : DatabaseTest() {
             assertNull(store.code(REF))
         }
 
+    // ---------- ML-M3: the later answer is right, whichever of the details, the list and the code it is ----------
+
+    @Test
+    fun `15 - moved to another day by staff - the list says so - the new code is kept beside the old details`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveDetail(details(REF, at = FETCHED), null, epoch)
+            store.saveCode(code(), epoch)
+
+            store.saveListPage(UPCOMING_LIST, page(0, row(REF, date = MOVED)), emptyList(), epoch)
+            assertNull(store.code(REF), "the old day's")
+            assertNull(store.detail(REF), "outdated: the list's row is what is known")
+            assertEquals(MOVED, departureDayOf(assertNotNull(store.summary(REF)).booking.json).toString())
+
+            assertTrue(store.saveCode(moved(checkedAt = ANSWERED), epoch))
+            assertEquals(moved(checkedAt = ANSWERED), store.code(REF))
+            assertFalse(store.saveCode(code(), epoch), "the old code's answer arriving late")
+            assertFalse(store.saveCode(code(checkedAt = ANSWERED), epoch), "nor one of the list's own second")
+            assertEquals(MOVED, store.code(REF)?.day.toString())
+        }
+
+    /** What a phone may hold from the published version: details, a list read since, and the code it refused never kept. */
+    @Test
+    fun `an old booking kept beside a newer row - a 304 for the list is enough for the new code`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveListPage(UPCOMING_LIST, page(0, row(REF, date = MOVED)), emptyList(), epoch)
+            store.saveDetail(details(REF, at = FETCHED), null, epoch)
+            assertNull(store.detail(REF), "read before the list")
+            assertEquals(MOVED, departureDayOf(assertNotNull(store.summary(REF)).booking.json).toString(), "nor put into its row")
+
+            assertTrue(store.confirmList(UPCOMING_LIST, ANSWERED + 1.minutes, epoch))
+            assertTrue(store.saveCode(moved(checkedAt = ANSWERED + 1.minutes), epoch))
+        }
+
+    @Test
+    fun `a code answered later than the booking kept is of a move not read yet - it stays through late answers`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveDetail(details(REF), null, epoch)
+            val new = moved(checkedAt = ANSWERED + 1.minutes)
+            assertTrue(store.saveCode(new, epoch))
+
+            store.saveListPage(UPCOMING_LIST, page(0, row(REF)), emptyList(), epoch)
+            store.saveDetail(details(REF), null, epoch)
+            assertEquals(new, store.code(REF), "both older than the code")
+
+            store.saveDetail(details(REF, MOVED, at = ANSWERED + 2.minutes), null, epoch)
+            assertEquals(new, store.code(REF), "the move, read")
+            assertFalse(store.saveDetail(details(REF), null, epoch), "the old day, late")
+            assertEquals(MOVED, departureDayOf(assertNotNull(store.detail(REF)).booking.json).toString())
+            assertEquals(new, store.code(REF))
+        }
+
+    /** The published version judged a code by the details alone, so it could keep one its newer list had outdated. */
+    @Test
+    fun `a code the published version left beside a newer row is not told`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveListPage(UPCOMING_LIST, page(0, row(REF)).copy(fetchedAt = FETCHED), emptyList(), epoch)
+            store.saveCode(code(), epoch)
+            assertNotNull(store.code(REF))
+            database.bookings().run {
+                updateSummaries(OWNER_ACCOUNT, REF, "CONFIRMED", MOVED, "dawn", row(REF, date = MOVED).json)
+                touchList(OWNER_ACCOUNT, UPCOMING_LIST, ANSWERED.toEpochMilliseconds())
+            }
+            assertNull(store.code(REF))
+        }
+
+    @Test
+    fun `moved there and back - the details or the list confirmed again drop the code of the day between`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveListPage(UPCOMING_LIST, page(0, row(REF)), emptyList(), epoch)
+            store.saveDetail(details(REF), null, epoch)
+            store.saveCode(moved(checkedAt = ANSWERED + 1.minutes), epoch)
+            store.confirmList(UPCOMING_LIST, ANSWERED + 2.minutes, epoch)
+            assertNull(store.code(REF), "by the list's 304")
+
+            store.saveCode(moved(checkedAt = ANSWERED + 3.minutes), epoch)
+            store.confirmDetail(REF, ANSWERED + 4.minutes, epoch)
+            assertNull(store.code(REF), "by the details' 304")
+        }
+
+    @Test
+    fun `a move written into the list's row takes its tag - else moved back it would be confirmed as it is not`() =
+        runTest {
+            val epoch = store.epoch()
+            val listed = page(0, row(REF)).copy(etag = "W/\"first\"")
+            store.saveListPage(UPCOMING_LIST, listed, emptyList(), epoch)
+            store.saveDetail(details(REF), null, epoch)
+            assertEquals("W/\"first\"", store.list(UPCOMING_LIST)?.etag, "the same booking: still what the tag names")
+
+            store.saveDetail(details(REF, MOVED, at = ANSWERED + 1.minutes), null, epoch)
+            assertNull(store.list(UPCOMING_LIST)?.etag)
+        }
+
+    @Test
+    fun `moved to another bus of the day - its code goes unless confirmed since - no id is no move`() =
+        runTest {
+            val epoch = store.epoch()
+
+            suspend fun after(
+                from: String?,
+                to: String?,
+                checkedAt: Instant = FETCHED,
+            ): StoredTicketCode? {
+                store.forget(REF)
+                store.saveDetail(StoredDetail(row(REF, bus = from), null, FETCHED, "ar"), null, epoch)
+                store.saveCode(code(checkedAt = checkedAt), epoch)
+                store.saveListPage(UPCOMING_LIST, page(0, row(REF, bus = to)), emptyList(), epoch)
+                return store.code(REF)
+            }
+            assertNull(after("bus-1", "bus-2"))
+            assertNotNull(after("bus-1", "bus-2", checkedAt = ANSWERED + 1.minutes))
+            assertNotNull(after("bus-1", "bus-1"))
+            assertNotNull(after(null, "bus-2"), "kept before departure ids")
+            assertNotNull(after("bus-1", null))
+        }
+
+    @Test
+    fun `cancelled by either answer - no code - however late it was confirmed`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveDetail(details(REF), null, epoch)
+            store.saveListPage(
+                UPCOMING_LIST,
+                page(0, row(REF, status = "CANCELLED")).copy(fetchedAt = ANSWERED + 1.minutes),
+                emptyList(),
+                epoch,
+            )
+            assertFalse(store.saveCode(code(checkedAt = ANSWERED + 2.minutes), epoch))
+            assertNull(store.detail(REF))
+            assertEquals("CANCELLED", store.summary(REF)?.booking?.status)
+        }
+
+    @Test
+    fun `a trip that has run keeps its details - in both lists the newer row counts`() =
+        runTest {
+            val epoch = store.epoch()
+            store.saveDetail(details(REF), null, epoch)
+            store.saveListPage("past", page(0, row(REF, status = "COMPLETED")).copy(fetchedAt = ANSWERED + 1.minutes), emptyList(), epoch)
+            assertNotNull(store.detail(REF), "they say more than the row")
+
+            store.saveListPage(UPCOMING_LIST, page(0, row(REF, date = MOVED)).copy(fetchedAt = ANSWERED + 2.minutes), emptyList(), epoch)
+            assertEquals("CONFIRMED", store.summary(REF)?.booking?.status)
+            assertNull(store.detail(REF))
+        }
+
+    private fun moved(checkedAt: Instant) =
+        code(validFrom = "${MOVED}T00:00:00+02:00", validUntil = "2026-11-29T00:00:00+02:00", checkedAt = checkedAt)
+
+    private fun details(
+        ref: String,
+        date: String = "2026-11-21",
+        at: Instant = ANSWERED,
+    ) = StoredDetail(row(ref, date = date), "W/\"$date\"", at, "ar")
+
     private fun code(
         ref: String = REF,
         validFrom: String = "2026-11-21T00:00:00+02:00",
@@ -212,12 +371,13 @@ class TicketCodeStoreTest : DatabaseTest() {
         status: String = "CONFIRMED",
         date: String = "2026-11-21",
         time: String = "05:00",
+        bus: String? = null,
     ) = StoredBooking(
         ref,
         status,
         LocalDate.parse(date),
         "dawn",
-        """{"ref":"$ref","status":"$status","date":"$date","departure":{"timeLocal":"$time"}}""",
+        """{"ref":"$ref","status":"$status","date":"$date","departure":{"timeLocal":"$time"},"departureId":${bus?.let { "\"$it\"" }}}""",
     )
 
     private fun page(
@@ -234,6 +394,7 @@ class TicketCodeStoreTest : DatabaseTest() {
 
     private companion object {
         const val REF = "BRL-7K4M2X9P"
+        const val MOVED = "2026-11-28"
 
         /** 12:00 in Cairo on 2026-11-19. */
         val NOW: Instant = Instant.parse("2026-11-19T10:00:00Z")

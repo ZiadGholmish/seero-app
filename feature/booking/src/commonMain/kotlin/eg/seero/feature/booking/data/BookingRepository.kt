@@ -8,6 +8,9 @@ import eg.seero.core.database.StoreEpoch
 import eg.seero.core.database.StoredDetail
 import eg.seero.core.database.StoredTicketCode
 import eg.seero.core.database.TicketCodeStore
+import eg.seero.core.database.codeConfirmedAt
+import eg.seero.core.database.day
+import eg.seero.core.database.knownSkew
 import eg.seero.core.database.storedBookingOf
 import eg.seero.core.database.tripSnapshotOf
 import eg.seero.core.network.ApiErrorCodes
@@ -68,7 +71,8 @@ internal interface BookingRepository {
 
     /**
      * The booking [ref] as kept on the phone for the signed-in account (MO-M1): `getBooking`'s last answer, else the My
-     * trips row (no cancellation, no day's plan); null when none is kept or nobody is signed in.
+     * trips row (no cancellation, no day's plan), also when that is newer and has it elsewhere (ML-M3); null when none is
+     * kept or nobody is signed in.
      */
     suspend fun keptBooking(ref: String): KeptBooking?
 
@@ -198,6 +202,11 @@ internal interface BookingRepository {
 internal data class KeptBooking(
     val booking: BookingDto,
     val updatedAt: Instant,
+    /**
+     * ML-M3: the code kept is newer than this booking and for another day, so the booking was moved and has not been read
+     * since. The two must not show together; the code is the one that is right.
+     */
+    val movedSince: Boolean = false,
 )
 
 /** A boarding code as kept on the phone, and when the server last said it was good ([confirmedAt], the server's clock). */
@@ -268,7 +277,10 @@ internal class DefaultBookingRepository(
                         is AppResult.Failure -> return read
                         is AppResult.Success -> read.data
                     }
-                epoch?.let { keep(answer.data, answer.etag, answer.serverTime ?: booking.serverInstant(), answer.language, it) }
+                val at = answer.serverTime ?: booking.serverInstant()
+                // A code answered without a `Date` is dated by this: it is compared with the booking's time (ML-M3).
+                lastSkew = at - clock.now()
+                epoch?.let { keep(answer.data, answer.etag, at, answer.language, it) }
                 AppResult.Success(booking)
             }
         }
@@ -294,7 +306,8 @@ internal class DefaultBookingRepository(
         if (authSession.load() !is SessionState.SignedIn) return null
         val kept = safely { store.detail(ref) } ?: safely { store.summary(ref) } ?: return null
         val booking = decodeKept<BookingDto>(kept.booking.json) ?: return null
-        return KeptBooking(booking, kept.fetchedAt)
+        val codeDay = read { tickets.code(ref) }?.day
+        return KeptBooking(booking, kept.fetchedAt, movedSince = codeDay != null && codeDay != booking.date)
     }
 
     private fun BookingDto.serverInstant(): Instant = runCatchingParse { Instant.parse(serverNow) } ?: clock.now()
@@ -348,14 +361,14 @@ internal class DefaultBookingRepository(
                 is AppResult.Success -> result.data
             }
         answer.serverTime?.let { lastSkew = it - clock.now() }
-        // Without a `Date`, the server's clock as last known, not the phone's, which may be hours off.
-        val skew = answer.serverTime?.let { it - clock.now() } ?: kept?.skew ?: lastSkew ?: Duration.ZERO
-        val checkedAt = answer.serverTime ?: (clock.now() + skew)
+        // Without a `Date`, the server's clock as last known, never the phone's alone, which may be hours off.
+        val skew = lastSkew ?: kept?.knownSkew
+        val checkedAt = codeConfirmedAt(answer.serverTime, clock.now(), skew, kept)
         return when (answer) {
             is Conditional.NotModified -> {
                 // A 304 with nothing kept to stand for (gone meanwhile): ask again for the whole code.
                 if (kept == null) return readTicket(ref, epoch, kept = null)
-                epoch?.let { keep { tickets.confirmCode(ref, kept.etag, checkedAt, skew, it) } }
+                epoch?.let { keep { tickets.confirmCode(ref, kept.etag, checkedAt, skew ?: Duration.ZERO, it) } }
                 AppResult.Success(kept.dto())
             }
             is Conditional.Fresh -> {
@@ -370,7 +383,7 @@ internal class DefaultBookingRepository(
                                 validUntil = code.validUntil,
                                 etag = answer.etag,
                                 checkedAt = checkedAt,
-                                skew = skew,
+                                skew = skew ?: Duration.ZERO,
                             ),
                             it,
                         )
@@ -381,7 +394,7 @@ internal class DefaultBookingRepository(
         }
     }
 
-    /** The skew of the last answer with a `Date` this process had: the clock for a code not kept (a store that failed). */
+    /** The skew of the last answer this process had that told the server's time: for a code not kept, or without a `Date`. */
     private var lastSkew: Duration? = null
 
     override suspend fun savedTicket(ref: String): TicketCodeDto? {

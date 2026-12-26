@@ -16,6 +16,8 @@ import kotlin.time.Instant
  *   signed in (sign-out, account deletion, a refused refresh). A read made for the account that just left must not write
  *   its answer back for the next one: every write takes the [StoreEpoch] read before its request and is refused (false)
  *   once [clearAccount] has run since.
+ * - **The later answer is right** (ML-M3): a booking's details and its My trips row are read apart, so after a move by staff
+ *   or another phone they may contradict each other, and the one the server confirmed later counts ([newestBooking]).
  * - **Boarding codes follow their bookings** (MO-M2, [TicketCodeStore], the same object): a list or details write that
  *   shows a booking cancelled or moved drops its code in the same transaction; [clearAccount] and [forget] drop them too.
  * - **Past trips do not stay for ever.** Rows whose trip ended more than the retention ago are dropped ([prune], and on
@@ -64,18 +66,22 @@ interface BookingStore {
         epoch: StoreEpoch,
     ): Boolean
 
-    /** The booking [ref] as `getBooking` last answered it, or null. */
+    /**
+     * The booking [ref] as `getBooking` last answered it, or null: also when a list read since has it on another bus or day,
+     * or cancelled, and [summary] is what is known of it ([newestBooking]).
+     */
     suspend fun detail(ref: String): StoredDetail?
 
     /**
      * The booking [ref] as a My trips list last showed it (no cancellation, no itinerary), with its list's tag-less
-     * state: [StoredDetail.etag] null, [StoredDetail.fetchedAt] when that list was last current; or null.
+     * state: [StoredDetail.etag] null, [StoredDetail.fetchedAt] when that list was last current; or null. The newer row of two.
      */
     suspend fun summary(ref: String): StoredDetail?
 
     /**
      * Keeps `getBooking`'s answer for [StoredBooking.ref], with its trip's text, and puts it in that booking's My trips rows
-     * too (in place), so the list never contradicts the details offline. False when [epoch] is stale.
+     * too (in place), so the list never contradicts the details offline. An answer older than what is kept does not replace
+     * where that has the booking ([newestBooking]). False when nothing was kept: that, or [epoch] is stale.
      */
     suspend fun saveDetail(
         detail: StoredDetail,

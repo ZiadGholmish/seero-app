@@ -290,7 +290,8 @@ internal class DateChoiceViewModel(
         val fresh = (repository.bookingByRef(ref) as? AppResult.Success)?.data ?: return
         _uiState.update { if (it.page == page) it.copy(page = page.withDateOf(fresh, choice), booking = fresh) else it }
         if (page is DateChoicePage.Open) return
-        val left = fresh.leftUntold(before, choice)
+        // A code newer than the booking kept is already the later move's: what that booking says does not count against it.
+        val left = fresh.leftUntold(before.takeUnless { kept?.movedSince == true }, choice)
         if (left && !forgotten) repository.forgetTicket(ref)
         if (left || forgotten || page is DateChoicePage.Moved) keepNewCode(fresh)
     }

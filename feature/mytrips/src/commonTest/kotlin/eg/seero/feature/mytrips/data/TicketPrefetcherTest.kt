@@ -57,6 +57,7 @@ class TicketPrefetcherTest {
 
     private fun TestScope.prefetcher(
         clock: Clock = FixedClock(NOW),
+        serverAhead: () -> Duration? = { null },
         answer: suspend MockRequestHandleScope.(ref: String) -> HttpResponseData = { ticket(it) },
     ): TicketPrefetcher {
         val engine =
@@ -77,7 +78,7 @@ class TicketPrefetcherTest {
                 }
             }
         val api = MyTripsApiService(apiHttpClient(engine, ApiConfig(TEST_BASE_URL, isDebug = false)) { "ar" })
-        return TicketPrefetcher(api, AuthSession(sessionStore), store, scope = backgroundScope, clock = clock)
+        return TicketPrefetcher(api, AuthSession(sessionStore), store, scope = backgroundScope, clock = clock, serverAhead = serverAhead)
     }
 
     @Test
@@ -167,6 +168,43 @@ class TicketPrefetcherTest {
 
             assertEquals(NOW + 5.hours, store.codes.getValue("BRL-A").checkedAt)
             assertEquals(5.hours, store.codes.getValue("BRL-A").skew)
+        }
+
+    @Test
+    fun `a code kept without knowing the server's time - confirmed without a Date - is not dated by the phone`() =
+        runTest {
+            store.codes["BRL-A"] = kept("BRL-A").copy(skew = Duration.ZERO)
+            val before = store.codes.getValue("BRL-A").checkedAt
+
+            prefetcher { respond("", HttpStatusCode.NotModified) }.prefetch(listOf(booking("BRL-A", "2026-11-21")), force = true)
+
+            assertEquals(listOf("BRL-A"), store.confirmed)
+            assertEquals(before, store.codes.getValue("BRL-A").checkedAt)
+        }
+
+    /** ML-M3: a first code dated by a phone running fast would outlive the list that shows its booking moved. */
+    @Test
+    fun `a first code answered without a Date is dated by the clock the list told - else as long ago`() =
+        runTest {
+            val headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            val body =
+                """{"success":true,"data":{"qrPayload":"AQEB","ref":"BRL-A","validFrom":"2026-11-21T00:00:00+02:00",""" +
+                    """"validUntil":"2026-11-22T00:00:00+02:00"},"error":null}"""
+            prefetcher { respond(body, HttpStatusCode.OK, headers) }.prefetch(listOf(booking("BRL-A", "2026-11-21")))
+            assertEquals(
+                0,
+                store.codes
+                    .getValue("BRL-A")
+                    .checkedAt.epochSeconds,
+                "never by the phone's own clock",
+            )
+
+            store.codes.clear()
+            prefetcher(serverAhead = { (-5).hours }) { respond(body, HttpStatusCode.OK, headers) }
+                .prefetch(listOf(booking("BRL-A", "2026-11-21")))
+
+            assertEquals(NOW - 5.hours, store.codes.getValue("BRL-A").checkedAt)
+            assertEquals((-5).hours, store.codes.getValue("BRL-A").skew)
         }
 
     @Test

@@ -14,6 +14,7 @@ import eg.seero.feature.mytrips.model.MyWaitlistEntryDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.LocalDate
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 internal class FakeMyTripsRepository(
@@ -77,6 +78,8 @@ internal class FakeMyTripsRepository(
     var now: () -> Instant = { Instant.parse("2026-10-14T12:00:00+03:00") }
 
     override fun serverNow(): Instant = now()
+
+    override val serverAhead: Duration? = null
 
     override fun cachedTitle(slug: String): String? = titles[slug]
 }

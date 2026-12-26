@@ -6,6 +6,8 @@ import eg.seero.core.common.result.AppResult
 import eg.seero.core.database.StoreEpoch
 import eg.seero.core.database.StoredTicketCode
 import eg.seero.core.database.TicketCodeStore
+import eg.seero.core.database.codeConfirmedAt
+import eg.seero.core.database.knownSkew
 import eg.seero.core.network.ApiErrorCodes
 import eg.seero.core.network.Conditional
 import eg.seero.core.network.auth.AuthSession
@@ -81,6 +83,8 @@ internal class TicketPrefetcher(
     private val tickets: TicketCodeStore,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
+    /** [MyTripsRepository.serverAhead]: what dates a code answered without a `Date` (ML-M3). */
+    private val serverAhead: () -> Duration? = { null },
 ) : UpcomingTickets {
     /** Guards [busy] and [pending]: a pass is running, and the one asked for meanwhile. */
     private val state = Mutex()
@@ -195,9 +199,10 @@ internal class TicketPrefetcher(
                 is AppResult.Success -> result.data
                 is AppResult.Failure -> return failed(ref, result.error)
             }
-        // Without a `Date`, the server's clock as last known, not the phone's, which may be hours off.
-        val skew = answer.serverTime?.let { it - clock.now() } ?: kept?.skew ?: Duration.ZERO
-        val checkedAt = answer.serverTime ?: (clock.now() + skew)
+        // Without a `Date`, the server's clock as last known, never the phone's alone, which may be hours off.
+        val known = answer.serverTime?.let { it - clock.now() } ?: serverAhead() ?: kept?.knownSkew
+        val checkedAt = codeConfirmedAt(answer.serverTime, clock.now(), known, kept)
+        val skew = known ?: Duration.ZERO
         when (answer) {
             is Conditional.NotModified ->
                 kept?.let { safely { tickets.confirmCode(ref, it.etag, checkedAt, skew, epoch) } }

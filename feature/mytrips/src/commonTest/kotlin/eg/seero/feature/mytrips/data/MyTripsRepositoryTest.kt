@@ -280,6 +280,31 @@ class MyTripsRepositoryTest {
             assertTrue(ahead.absoluteValue < 1.minutes, "the answer's Date, whatever the phone's clock says: $ahead")
         }
 
+    /** ML-M3: the list's time decides whether it or a booking's details are believed, so never the phone's own clock's. */
+    @Test
+    fun `answers without a Date - the list is dated by its bookings - a 304 by the clock they told - else not anew`() =
+        runTest {
+            val body =
+                headersOf(HttpHeaders.ContentType to listOf(ContentType.Application.Json.toString()), HttpHeaders.ETag to listOf(TAG))
+            var unchanged = false
+            val repository =
+                repository {
+                    if (unchanged) respond("", HttpStatusCode.NotModified) else respond(UPCOMING_PAGE, HttpStatusCode.OK, body)
+                }
+            val told = Instant.parse("2026-11-19T10:42:07Z")
+            repository.allBookings(BookingList.Upcoming)
+            assertEquals(told, store.lists["upcoming"]?.fetchedAt)
+
+            unchanged = true
+            repository.allBookings(BookingList.Upcoming)
+            val since = assertNotNull(store.lists["upcoming"]).fetchedAt - told
+            assertTrue(since.absoluteValue < 1.minutes, "$since")
+
+            store.lists["upcoming"] = store.lists.getValue("upcoming").copy(fetchedAt = told)
+            repository { respond("", HttpStatusCode.NotModified) }.allBookings(BookingList.Upcoming)
+            assertEquals(told, store.lists["upcoming"]?.fetchedAt, "a new process knows no server time yet")
+        }
+
     private companion object {
         const val TAG = "W/\"Xq3b6l0pV8m2c9Q1rT7kZw\""
         const val DATE = "Thu, 19 Nov 2026 10:42:07 GMT"

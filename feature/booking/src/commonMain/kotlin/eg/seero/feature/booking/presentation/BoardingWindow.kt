@@ -1,8 +1,7 @@
 package eg.seero.feature.booking.presentation
 
+import eg.seero.core.database.boardingDayOf
 import eg.seero.feature.booking.model.TicketCodeDto
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /**
@@ -26,7 +25,7 @@ internal fun boardingAt(
             BoardingCode.Shown(
                 code,
                 saved,
-                validOn = from.toLocalDateTime(CAIRO).date,
+                validOn = boardingDayOf(code.validFrom),
                 updateRequired = updateRequired,
             )
         else -> BoardingCode.Shown(code, saved, updateRequired = updateRequired)
@@ -39,9 +38,6 @@ internal fun boardingAt(
  */
 internal fun nextBoardingChange(shown: BoardingCode.Shown): Instant? =
     if (shown.validOn != null) parse(shown.code.validFrom) else parse(shown.code.validUntil)
-
-/** The day [BoardingCode.Shown.validOn] names: the departure's own calendar (openapi: dates are Cairo days). */
-private val CAIRO = TimeZone.of("Africa/Cairo")
 
 private fun parse(text: String): Instant? =
     try {

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import eg.seero.core.common.network.Connectivity
 import eg.seero.core.common.result.AppError
 import eg.seero.core.common.result.AppResult
+import eg.seero.core.database.boardingDayOf
 import eg.seero.core.localization.unreachable
 import eg.seero.core.localization.upgradeRequired
 import eg.seero.core.network.ApiErrorCodes
@@ -299,21 +300,16 @@ internal class BookingConfirmedViewModel(
                 val kept = if (_uiState.value.booking == null) repository.keptBooking(ref) else null
                 // Shown first on the details only: right after paying, the kept booking is the hold before the payment,
                 // and the confirmation must not open on "not paid" (it stands in only if the server cannot be had).
-                kept?.takeIf { offersCancel }?.let(::showKept)
+                kept?.takeIf { offersCancel && !it.movedSince }?.let(::showKept)
                 coroutineScope {
                     // Asked alongside the booking, not after it: at the bus, on a weak signal, every round trip shows.
                     val ticket = async { repository.ticket(ref) }
                     when (val result = repository.bookingByRef(ref)) {
                         is AppResult.Success -> {
                             val before = _uiState.value.booking ?: kept?.booking
-                            val boarding = boardingFor(result.data, ticket, shown = null, moved = before.movedFrom(result.data))
-                            _uiState.update {
-                                it.copy(isLoading = false, booking = result.data, boarding = boarding, keptSince = null)
-                            }
-                            loadQuote(result.data)
-                            loadPickups(result.data)
-                            loadDateOptions(result.data)
-                            loadGuides(result.data)
+                            val boarding =
+                                boardingFor(result.data, ticket, shown = null, left = before?.takeIf { it.movedFrom(result.data) })
+                            showRead(result.data, boarding)
                         }
 
                         is AppResult.Failure -> {
@@ -323,6 +319,30 @@ internal class BookingConfirmedViewModel(
                     }
                 }
             }
+    }
+
+    /**
+     * The booking and its code as just read. Moved between the two answers (ML-M3), the code is the later one: the booking is
+     * read again, once, and if they still tell different days the code waits for "Try again" rather than show beside it.
+     */
+    private suspend fun showRead(
+        read: BookingDto,
+        code: BoardingCode,
+    ) {
+        var booking = read
+        var boarding = code
+        if (repository.keptBooking(ref)?.movedSince == true) {
+            val again = repository.bookingByRef(ref)
+            if (again is AppResult.Success) booking = again.data
+            if (repository.keptBooking(ref)?.movedSince == true) {
+                boarding = BoardingCode.Failed((again as? AppResult.Failure)?.error ?: AppError.Unknown(null))
+            }
+        }
+        _uiState.update { it.copy(isLoading = false, booking = booking, boarding = boarding, keptSince = null) }
+        loadQuote(booking)
+        loadPickups(booking)
+        loadDateOptions(booking)
+        loadGuides(booking)
     }
 
     /** [load]'s first frame on the details: the kept booking, its code still a placeholder, while the server is asked. */
@@ -344,7 +364,9 @@ internal class BookingConfirmedViewModel(
         error: AppError,
         kept: KeptBooking?,
     ) {
-        val shown = _uiState.value.booking ?: kept?.booking
+        if (error.unreachable && showCodeAlone(error)) return
+        // My trips may have read the booking on another date while this read was on its way.
+        val shown = (_uiState.value.booking ?: kept?.booking)?.let { adoptNewerKept(it) }
         // Only when the server cannot be reached (no signal, too weak to answer), as My trips: a server
         // error, or the server not knowing the booking, is said as such, never covered by the kept copy
         // (right after paying that copy would be the unpaid hold).
@@ -367,6 +389,30 @@ internal class BookingConfirmedViewModel(
                 keptSince = null,
             )
         }
+    }
+
+    /**
+     * ML-M3: the server cannot be reached, and the code kept is for another day than the booking kept or on screen: moved,
+     * with only the new code read since. The ticket is then that code with its day and the reference, as when no booking is
+     * kept; the booking's old date and bus go. False, and nothing changed, in any other case.
+     */
+    private suspend fun showCodeAlone(error: AppError): Boolean {
+        if (repository.keptBooking(ref)?.movedSince != true) return false
+        val code = repository.savedTicket(ref)?.let { savedShownAt(it, error) } ?: return false
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                booking = null,
+                error = error,
+                boarding = code,
+                keptSince = null,
+                cancelOffer = CancelOffer.None,
+                dateOffer = DateChangeOffer.None,
+                pickupChoices = null,
+                movedTo = null,
+            )
+        }
+        return true
     }
 
     /**
@@ -405,18 +451,18 @@ internal class BookingConfirmedViewModel(
                                     result.data,
                                     early,
                                     shown = _uiState.value.boarding as? BoardingCode.Shown,
-                                    moved = current.movedFrom(result.data),
+                                    left = current.takeIf { it.movedFrom(result.data) },
                                 )
-                            _uiState.update { it.copy(booking = result.data, boarding = boarding, keptSince = null) }
-                            loadQuote(result.data)
-                            loadPickups(result.data)
-                            loadDateOptions(result.data)
-                            loadGuides(result.data)
+                            showRead(result.data, boarding)
                         }
 
                         is AppResult.Failure -> {
                             early?.cancel()
-                            if (_uiState.value.boarding == BoardingCode.Loading) {
+                            if (result.error.unreachable && showCodeAlone(result.error)) return@coroutineScope
+                            _uiState.value.booking?.let { adoptNewerKept(it) }
+                            // Moved, with the new code kept: the one on screen boards nobody, whatever failed.
+                            val movedSince = repository.keptBooking(ref)?.movedSince == true
+                            if (movedSince || _uiState.value.boarding == BoardingCode.Loading) {
                                 val boarding = fallback(result.error, shown = null)
                                 _uiState.update { it.copy(boarding = boarding) }
                             }
@@ -842,6 +888,8 @@ internal class BookingConfirmedViewModel(
             viewModelScope.launch {
                 coroutineScope {
                     val boarding = boardingFor(booking, ticket = null, shown = null)
+                    // The code of a move this page has not read (ML-M3): not beside the old date, but with the booking read again.
+                    if (repository.keptBooking(ref)?.movedSince == true) return@coroutineScope refresh()
                     _uiState.update { it.copy(boarding = boarding) }
                 }
             }
@@ -851,12 +899,14 @@ internal class BookingConfirmedViewModel(
      * What the ticket shows for [booking]'s code. Only a confirmed booking whose date stands has one; any other
      * forgets a code kept for it, so a cancelled booking's code never shows offline later. [ticket] is the code's read
      * already on its way, or null to read it now (only for a confirmed booking).
+     *
+     * [left]: the booking as known before, when [booking] now stands on another date or bus (moved by staff, or from another phone).
      */
     private suspend fun boardingFor(
         booking: BookingDto,
         ticket: Deferred<AppResult<TicketCodeDto>>?,
         shown: BoardingCode.Shown?,
-        moved: Boolean = false,
+        left: BookingDto? = null,
     ): BoardingCode {
         if (booking.ticketState != TicketState.Confirmed) {
             ticket?.cancel()
@@ -864,17 +914,26 @@ internal class BookingConfirmedViewModel(
             return BoardingCode.None
         }
         return when (val result = ticket?.await() ?: repository.ticket(ref)) {
-            is AppResult.Success -> shownAt(result.data)
+            is AppResult.Success ->
+                // Asked for alongside the booking, a code may be from before the move, and then is not the one kept: once more.
+                if (left != null && ticket != null && repository.savedTicket(ref) != result.data) {
+                    boardingFor(booking, ticket = null, shown = null, left = left)
+                } else {
+                    shownAt(result.data)
+                }
             is AppResult.Failure ->
                 when {
                     // The repository has already forgotten a kept code on these.
                     (result.error as? AppError.Api)?.code in NO_TICKET_CODES -> BoardingCode.Unavailable
-                    // MR-M1: the booking now stands on another date (moved by staff, or from another phone) and its new
-                    // code could not be read: the one on screen or kept is the old date's, refused at boarding. Never it.
-                    moved -> {
-                        repository.forgetTicket(ref)
-                        BoardingCode.Failed(result.error)
-                    }
+                    // MR-M1: its new code could not be read, and the one on screen is the old date's, refused at boarding:
+                    // never it. Nor the one kept, unless My trips fetched the new date's ahead (ML-M3).
+                    left != null ->
+                        if (left.date != booking.date && repository.savedTicket(ref)?.isFor(booking) == true) {
+                            fallback(result.error, shown = null)
+                        } else {
+                            repository.forgetTicket(ref)
+                            BoardingCode.Failed(result.error)
+                        }
                     shown != null && !shown.saved -> shown
                     else -> fallback(result.error, shown)
                 }
@@ -893,6 +952,9 @@ internal class BookingConfirmedViewModel(
         return saved ?: shown ?: BoardingCode.Failed(error)
     }
 }
+
+/** Whether the code boards on [booking]'s day. */
+private fun TicketCodeDto.isFor(booking: BookingDto): Boolean = boardingDayOf(validFrom) == booking.date
 
 /** The longest single wait of the boarding window's follower: the screen catches up within this after a deep sleep. */
 private val WINDOW_RECHECK = 1.minutes

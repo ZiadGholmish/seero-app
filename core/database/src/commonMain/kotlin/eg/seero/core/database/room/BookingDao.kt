@@ -24,7 +24,11 @@ internal interface BookingDao {
         list: String,
     ): Flow<List<BookingSummaryEntity>>
 
-    @Query("SELECT * FROM booking_summary WHERE owner = :owner AND ref = :ref LIMIT 1")
+    /** [ref]'s row; the one of the list confirmed last when both lists have it (a trip moved from the past to a day ahead). */
+    @Query(
+        "SELECT s.* FROM booking_summary s JOIN booking_list l ON l.owner = s.owner AND l.list = s.list " +
+            "WHERE s.owner = :owner AND s.ref = :ref ORDER BY l.fetchedAtMillis DESC LIMIT 1",
+    )
     suspend fun summary(
         owner: String,
         ref: String,
@@ -75,6 +79,16 @@ internal interface BookingDao {
         fetchedAtMillis: Long,
     ): Int
 
+    /** The lists showing [ref] no longer hold what their tag names, so the next read must not be answered 304 (ML-M3). */
+    @Query(
+        "UPDATE booking_list SET etag = NULL " +
+            "WHERE owner = :owner AND list IN (SELECT list FROM booking_summary WHERE owner = :owner AND ref = :ref)",
+    )
+    suspend fun forgetListTags(
+        owner: String,
+        ref: String,
+    )
+
     // ---------- details ----------
 
     @Query("SELECT * FROM booking_detail WHERE owner = :owner AND ref = :ref")
@@ -124,6 +138,9 @@ internal interface BookingDao {
         ref: String,
     ): TicketCodeEntity?
 
+    @Query("SELECT * FROM ticket_code WHERE owner = :owner")
+    suspend fun codes(owner: String): List<TicketCodeEntity>
+
     @Upsert
     suspend fun upsertCode(code: TicketCodeEntity)
 
@@ -143,14 +160,6 @@ internal interface BookingDao {
     suspend fun deleteCode(
         owner: String,
         ref: String,
-    )
-
-    /** The code of [ref] goes unless it is for [day]: the booking moved to another date, and the old code boards nobody. */
-    @Query("DELETE FROM ticket_code WHERE owner = :owner AND ref = :ref AND day != :day")
-    suspend fun deleteCodeNotOn(
-        owner: String,
-        ref: String,
-        day: String,
     )
 
     /**

@@ -59,9 +59,14 @@ private fun String.toLocalDateOrNull(): LocalDate? =
  * The booking's departure day (`date`, the Cairo calendar day its bus leaves) from [json] (an openapi `Booking`), or null
  * when it has none that parses. A boarding code binds this day (MO-M2): a booking whose day changed has lost its code.
  */
-internal fun departureDayOf(json: String): LocalDate? =
+internal fun departureDayOf(json: String): LocalDate? = bookingObject(json)?.string("date")?.toLocalDateOrNull()
+
+/** The departure the booking stands on (`departureId`, MPC-B2), which tells two buses of one day apart; null on an older one. */
+internal fun departureIdOf(json: String): String? = bookingObject(json)?.string("departureId")
+
+private fun bookingObject(json: String): JsonObject? =
     try {
-        (Json.parseToJsonElement(json) as? JsonObject)?.string("date")?.toLocalDateOrNull()
+        Json.parseToJsonElement(json) as? JsonObject
     } catch (_: SerializationException) {
         null
     }
